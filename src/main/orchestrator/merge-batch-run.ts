@@ -1,4 +1,4 @@
-import { join } from 'node:path'
+﻿import { join } from 'node:path'
 import { byId } from '../../shared/by-id'
 import { messageOf } from '../../shared/errors'
 import { pathList } from '../../shared/git-paths'
@@ -28,7 +28,7 @@ import { dropFolderLink, linkMainModules, readWorktreeDependencies } from './pro
 import type { TestRun } from './project-tests'
 import type { TaskTestPlan } from './test-command'
 import { findTask } from './views'
-import type { TestRoom } from './work'
+import type { TestRoom } from './work/pipeline-types'
 
 export interface MergeBatchDeps {
   orchestrators: Pick<Orchestrators, 'get' | 'dispatch'>
@@ -426,3 +426,4 @@ export class MergeBatchRuns {
 function sameBatch(now: MergeBatch | undefined, batch: MergeBatch): boolean {
   return now?.taskIds.join('\n') === batch.taskIds.join('\n')
 }
+

@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
 import { devNull } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
@@ -9,13 +10,24 @@ import { pathOf } from './platform'
 
 export const exec = promisify(execFile)
 
+function fixtureGitConfigGlobal(home: string): string {
+  if (process.platform !== 'win32') return devNull
+  const path = join(home, '.fixture-empty.gitconfig')
+  try {
+    writeFileSync(path, '')
+  } catch {
+    // Already created for this home directory.
+  }
+  return path
+}
+
 // Git that reads no system or user config and never prompts.
 export function fixtureGitEnv(home: string): NodeJS.ProcessEnv {
   return {
     ...keptSystemEnv(process.env, hostPlatform),
     ...homeEnv(home, hostPlatform),
     GIT_CONFIG_NOSYSTEM: '1',
-    GIT_CONFIG_GLOBAL: devNull,
+    GIT_CONFIG_GLOBAL: fixtureGitConfigGlobal(home),
     GIT_TERMINAL_PROMPT: '0',
     GIT_AUTHOR_NAME: 'Fixture',
     GIT_AUTHOR_EMAIL: 'fixture@users.noreply.github.com',
