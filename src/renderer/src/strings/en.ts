@@ -2538,6 +2538,50 @@ export const en = {
     firstRunBody:
       'Pick a folder on your Mac, then tell an agent what to build. Anything that needs you shows up here.',
     addProjectFolder: 'Add a project folder',
+firstRunWizard: {
+      stepsLabel: 'First-run steps',
+      step: {
+        agents: 'Agents',
+        account: 'Sign in',
+        project: 'Project'
+      },
+      back: 'Back',
+      next: 'Next',
+      agents: {
+        title: 'Welcome to Moly Lab',
+        lead:
+          'Your board is empty. Take three short steps, then start working with an agent on a ready project.',
+        cliNote:
+          'Moly reads each CLI from your terminal. On Windows, use Install when a tool is missing.',
+        hintNone: 'You need at least one agent. Add the rest later in About.',
+        hintSome: 'Install the other CLIs later in About when you need them.',
+        hintAll: 'All three CLIs are available.'
+      },
+      account: {
+        title: 'Sign in',
+        lead:
+          'An account ties your plan limits to this space and lets agents act for you.',
+        skip: 'Skip for now',
+        signIn: 'Sign in',
+        provider: {
+          claude: 'Claude Code and Anthropic chat',
+          codex: 'Codex in the terminal',
+          grok: 'Grok in the terminal'
+        },
+        status: {
+          pickProvider:
+            'Pick a provider. You can skip this step, but sessions need an account to start.',
+          pickSignIn: 'Sign in opens in your browser.',
+          signedIn: 'Signed in. You can continue or pick another provider.',
+          skipped: 'Sign-in skipped. Go back to sign in, or continue without an account.'
+        }
+      },
+      project: {
+        title: 'Project',
+        lead:
+          'Moly creates a folder and adds it to your space. Then tell an agent what to build; Moly opens the worktree and session.'
+      }
+    },
     bulk: {
       answers: 'Will be taken as the answer',
       pick: 'Pick {name} in {worktree} to reply to several sessions at once',

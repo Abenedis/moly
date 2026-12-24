@@ -137,6 +137,47 @@ export const orchestrator: Pick<Translation<'fr'>, KeysOf<'orchestrator'>> = {
     firstRunBody:
       'Choisissez un dossier sur votre Mac, puis dites à un agent quoi construire. Tout ce qui vous attend s’affiche ici.',
     addProjectFolder: 'Ajouter un dossier de projet',
+firstRunWizard: {
+      stepsLabel: 'Étapes du premier lancement',
+      step: { agents: 'Agents', account: 'Connexion', project: 'Projet' },
+      back: 'Retour',
+      next: 'Suivant',
+      agents: {
+        title: 'Bienvenue dans Moly Lab',
+        lead:
+          'Le tableau est vide. Trois étapes courtes, puis vous travaillez avec un agent sur un projet prêt.',
+        cliNote:
+          'Moly lit chaque CLI dans le terminal. Sous Windows, utilisez Installer si un outil manque.',
+        hintNone: 'Il faut au moins un agent. Ajoutez les autres plus tard dans À propos.',
+        hintSome: 'Installez les autres CLI plus tard dans À propos quand vous en aurez besoin.',
+        hintAll: 'Les trois CLI sont disponibles.'
+      },
+      account: {
+        title: 'Connexion',
+        lead:
+          'Un compte raccroche les limites de votre offre à cet espace et permet aux agents d’agir pour vous.',
+        skip: 'Passer pour l’instant',
+        signIn: 'Se connecter',
+        provider: {
+          claude: 'Claude Code et chat Anthropic',
+          codex: 'Codex dans le terminal',
+          grok: 'Grok dans le terminal'
+        },
+        status: {
+          pickProvider:
+            'Choisissez un fournisseur. Vous pouvez passer cette étape, mais les sessions ont besoin d’un compte.',
+          pickSignIn: 'La connexion s’ouvre dans le navigateur.',
+          signedIn: 'Connecté. Vous pouvez continuer ou choisir un autre fournisseur.',
+          skipped:
+            'Connexion passée. Revenez pour vous connecter, ou continuez sans compte.'
+        }
+      },
+      project: {
+        title: 'Projet',
+        lead:
+          'Moly crée un dossier et l’ajoute à l’espace. Décrivez ensuite la tâche à un agent ; Moly ouvre le worktree et la session.'
+      }
+    },
     bulk: {
       answers: 'Sera pris comme la réponse',
       pick: 'Choisir « {name} » dans « {worktree} » pour répondre à plusieurs sessions à la fois',

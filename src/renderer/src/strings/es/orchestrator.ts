@@ -134,6 +134,46 @@ export const orchestrator: Pick<Translation<'es'>, KeysOf<'orchestrator'>> = {
     firstRunBody:
       'Elige una carpeta de tu Mac y dile a un agente qué construir. Todo lo que te necesite aparecerá aquí.',
     addProjectFolder: 'Añadir carpeta de proyecto',
+firstRunWizard: {
+      stepsLabel: 'Pasos del primer inicio',
+      step: { agents: 'Agentes', account: 'Inicio de sesión', project: 'Proyecto' },
+      back: 'Atrás',
+      next: 'Siguiente',
+      agents: {
+        title: 'Te damos la bienvenida a Moly Lab',
+        lead:
+          'El tablero está vacío. Tres pasos breves y empezarás con un agente en un proyecto listo.',
+        cliNote:
+          'Moly lee cada CLI en el terminal. En Windows, usa Instalar si falta una herramienta.',
+        hintNone: 'Necesitas al menos un agente. Añade el resto más tarde en Acerca de.',
+        hintSome: 'Instala los demás CLI más tarde en Acerca de cuando los necesites.',
+        hintAll: 'Los tres CLI están disponibles.'
+      },
+      account: {
+        title: 'Inicio de sesión',
+        lead:
+          'Una cuenta enlaza los límites de tu plan con este espacio y permite que los agentes actúen por ti.',
+        skip: 'Omitir por ahora',
+        signIn: 'Iniciar sesión',
+        provider: {
+          claude: 'Claude Code y chat de Anthropic',
+          codex: 'Codex en el terminal',
+          grok: 'Grok en el terminal'
+        },
+        status: {
+          pickProvider:
+            'Elige un proveedor. Puedes omitir este paso, pero las sesiones necesitan una cuenta.',
+          pickSignIn: 'El inicio de sesión se abre en el navegador.',
+          signedIn: 'Sesión iniciada. Puedes continuar o elegir otro proveedor.',
+          skipped: 'Inicio omitido. Vuelve para iniciar sesión o continúa sin cuenta.'
+        }
+      },
+      project: {
+        title: 'Proyecto',
+        lead:
+          'Moly crea una carpeta y la añade al espacio. Luego describe la tarea a un agente; Moly abre el worktree y la sesión.'
+      }
+    },
     bulk: {
       answers: 'Se tomará como la respuesta',
       pick: 'Elegir «{name}» en «{worktree}» para responder a varias sesiones a la vez',
