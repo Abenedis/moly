@@ -12,11 +12,14 @@ import { plural, t } from '../src/renderer/src/strings/t'
 import type { AppState, Project } from '../src/shared/types'
 import {
   addProjectOnFirstRun,
+  answerQuitNow,
   boxOf,
   launchApp,
   launch,
   close,
   openSpace,
+  quitCopy,
+  quitRunningCopy,
   seedStartAccount,
   TURN,
   waitForAgentStart,
@@ -54,7 +57,7 @@ test('closing the window keeps the app running; quit exits', async () => {
     MOLY_USER_DATA: userData,
     MOLY_WORKTREE_ROOT: join(dir, 'worktrees')
   })
-  const child = app.process()
+  const pid = app.process().pid
 
   try {
     expect(await app.evaluate(({ app }) => app.getPath('userData'))).toBe(userData)
@@ -66,12 +69,9 @@ test('closing the window keeps the app running; quit exits', async () => {
     await expect.poll(windowStates).toEqual([false])
     expect(await app.evaluate(({ app }) => app.isReady())).toBe(true)
 
-    await app.evaluate(({ app }) => {
-      setImmediate(() => app.quit())
-    })
-    await expect.poll(() => child.exitCode).toBe(0)
+    await quitRunningCopy(app, dir)
   } finally {
-    await close({ app, pid: child.pid, dir })
+    await close({ app, pid, dir })
   }
 })
 
@@ -118,14 +118,8 @@ test('quit lists working sessions, Cancel keeps work running, and Quit now remem
         expect.objectContaining({ sessionId, text: 'queued work' })
       ])
     })
-    const child = app.process()
-    await app.evaluate(({ app, dialog }) => {
-      Object.assign(dialog, {
-        showMessageBox: async () => ({ response: 1, checkboxChecked: false })
-      })
-      setImmediate(() => app.quit())
-    })
-    await expect.poll(() => child.exitCode, TURN).toBe(0)
+    await answerQuitNow(app)
+    await quitRunningCopy(app, dir, TURN)
     const saved: AppState = JSON.parse(await readFile(join(dir, 'user-data/state.json'), 'utf8'))
     expect(saved.closedByQuit).toBe(true)
     expect(saved.sessions.find(({ id }) => id === sessionId)?.restartWork).toEqual([])
@@ -654,7 +648,7 @@ test('a waiting question survives killing Moly and its answer resumes the same s
     expect(state.sessions.map(({ id }) => id)).toEqual([sessionId])
     expect(state.sessions[0].pendingQuestion).toBeUndefined()
   } finally {
-    if (restarted) await restarted.close()
+    if (restarted) await quitCopy(restarted, dir)
     await close(launched)
   }
 })
@@ -672,7 +666,7 @@ test('the last session reopens after relaunch without title bar tabs', async () 
     await openChat(page, 'Saved session', 'hi')
     await expect(page.getByText('echo: hi', { exact: true })).toBeVisible()
     await expect(page.getByRole('tablist')).toHaveCount(0)
-    await app.close()
+    await quitCopy(app, dir)
     restarted = await launchApp({
       MOLY_USER_DATA: join(dir, 'user-data'),
       MOLY_WORKTREE_ROOT: join(dir, 'worktrees')
@@ -694,7 +688,7 @@ test('the last session reopens after relaunch without title bar tabs', async () 
       )
       .toBe(false)
   } finally {
-    if (restarted) await restarted.close()
+    if (restarted) await quitCopy(restarted, dir)
     await close(launched)
   }
 })
@@ -709,7 +703,7 @@ test('a project gets its orchestrator when it is added and again on start', asyn
     const orchestratorOf = async (): Promise<unknown> =>
       JSON.parse(await readFile(file, 'utf8').catch(() => 'null'))
     await expect.poll(orchestratorOf).toMatchObject({ projectId: project.id })
-    await app.close()
+    await quitCopy(app, dir)
     await rm(file)
     restarted = await launchApp({
       MOLY_USER_DATA: join(dir, 'user-data'),
@@ -717,7 +711,7 @@ test('a project gets its orchestrator when it is added and again on start', asyn
     })
     await expect.poll(orchestratorOf).toMatchObject({ projectId: project.id })
   } finally {
-    if (restarted) await restarted.close()
+    if (restarted) await quitCopy(restarted, dir)
     await close(launched)
   }
 })
@@ -1831,18 +1825,34 @@ for (const appearance of ['light', 'dark'] as const) {
       await expect(markdown.locator('.hljs-keyword')).toContainText('const')
       const actions = page.locator('.message-actions')
       await actions.scrollIntoViewIfNeeded()
-      await page.getByRole('navigation', { name: t('sidebar.label') }).hover()
-      await expect(actions).toHaveCSS('opacity', '0')
-      await markdown.locator(':scope > :last-child').hover()
-      await expect(actions).toHaveCSS('opacity', '1')
+      // The real cursor reaches the hidden window and can take the hover away, so hover again.
+      const hoverUntilActionsOpacity = (target: Locator, opacity: string): Promise<void> =>
+        expect(async () => {
+          await target.hover()
+          await expect(actions).toHaveCSS('opacity', opacity, { timeout: 1000 })
+        }).toPass({ timeout: 15_000 })
+      await hoverUntilActionsOpacity(
+        page.getByRole('navigation', { name: t('sidebar.label') }),
+        '0'
+      )
+      await hoverUntilActionsOpacity(markdown.locator(':scope > :last-child'), '1')
       await expect(actions.locator('time')).toHaveText(/\d{2}:\d{2}/)
       await expect(actions).toContainText('took ')
       const now = Date.now()
       await page.clock.install({ time: now })
       await page.clock.pauseAt(now + 1000)
-      await actions.getByRole('button', { name: t('chat.copyReply'), exact: true }).click()
+      // Parallel test copies share the system clipboard, so record what the app writes instead.
+      const copied = await page.evaluateHandle(() => {
+        const texts: string[] = []
+        navigator.clipboard.writeText = async (text) => {
+          texts.push(text)
+        }
+        return texts
+      })
+      // A click needs the hover, which the real cursor can take away; a key press does not.
+      await actions.getByRole('button', { name: t('chat.copyReply'), exact: true }).press('Enter')
       await expect(actions.getByRole('button', { name: t('header.copied') })).toBeVisible()
-      expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(`echo: ${reply}`)
+      expect(await copied.jsonValue()).toEqual([`echo: ${reply}`])
       await page.clock.runFor(1500)
       await expect(
         actions.getByRole('button', { name: t('chat.copyReply'), exact: true })

@@ -562,16 +562,13 @@
     box-shadow: inset 2px 0 0 var(--accent);
   }
 
-  /* Keeps the hovered and the selected row apart. */
-  .side-row + .side-row {
-    margin-top: 2px;
-  }
   .side-row {
     display: flex;
     align-items: center;
     gap: 8px;
     height: 30px;
-    margin: 0 8px;
+    /* Keeps the hovered and the selected row apart, also when one is nested under the other. */
+    margin: 0 8px 2px;
     padding: 0 8px;
     border-radius: 8px;
     white-space: nowrap;

@@ -771,7 +771,11 @@ async function pullFolderBranch(
 // The same status that found the folder unsaved, so the two agree; files outside git are not counted.
 async function unsavedFiles(repoPath: string, env: NodeJS.ProcessEnv): Promise<string[]> {
   return porcelainPaths(
-    await git(repoPath, ['status', '--porcelain', '-z', '--untracked-files=no'], env)
+    await git(
+      repoPath,
+      ['--no-optional-locks', 'status', '--porcelain', '-z', '--untracked-files=no'],
+      env
+    )
   )
 }
 
