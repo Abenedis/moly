@@ -1,4 +1,4 @@
-import { LogIn } from 'lucide-react'
+import { LoaderCircle, LogIn } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { weekUsage } from '../../../shared/grok-usage'
 import {
@@ -131,14 +131,27 @@ function AccountRow({
 
 function Unavailable({ accountId }: { accountId: string }): React.JSX.Element {
   const [failure, setFailure] = useState<UsageFailureKind | null>(null)
+  const [retrying, setRetrying] = useState(false)
   return (
     <span className="col-span-2 flex items-center gap-2 text-xs text-muted">
       {failure ? t(`errors.usage.${failure}`) : t('limits.unavailable')}
       <button
         type="button"
-        className="link"
-        onClick={() => run(window.moly.refreshLimits(accountId).then(setFailure))}
+        className="link inline-flex items-center gap-1 disabled:cursor-default disabled:opacity-50 disabled:no-underline"
+        disabled={retrying}
+        aria-busy={retrying || undefined}
+        onClick={() => {
+          if (retrying) return
+          setRetrying(true)
+          run(
+            window.moly
+              .refreshLimits(accountId)
+              .then(setFailure)
+              .finally(() => setRetrying(false))
+          )
+        }}
       >
+        {retrying && <LoaderCircle aria-hidden="true" className="lucide size-3 animate-spin" />}
         {t('common.retry')}
       </button>
     </span>
