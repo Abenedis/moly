@@ -21,6 +21,7 @@ import { pathList } from '../shared/git-paths'
 import { t, tEnglish } from '../renderer/src/strings/t'
 import { lockGone } from './busy-file'
 import { atPath, hasCode, isPermissionDenied, unlessCode } from './errno'
+import { isSamePath } from './path-check'
 import { stopProcessTree } from './process/stop-tree'
 import { platform } from './platform'
 import { worktreeFolderName } from './worktree-name'
@@ -455,7 +456,7 @@ export async function validateTaskWorktree(
 ): Promise<void> {
   if (
     (await realpath(worktreePath)) !== worktreePath ||
-    (await findRepoRoot(worktreePath, env)) !== worktreePath ||
+    !isSamePath((await findRepoRoot(worktreePath, env)) ?? '', worktreePath) ||
     (await canonicalRepo(worktreePath, env)) !== (await canonicalRepo(repoPath, env)) ||
     (await currentBranch(worktreePath, env)) !== `refs/heads/${branch}`
   )

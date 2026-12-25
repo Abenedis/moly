@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -376,4 +376,18 @@ it("drops a branch's config section when git answers in CRLF", async () => {
   await runGit(env, repo, 'config', 'branch.topic.remote', 'origin')
   await dropBranchConfig(repo, 'topic', await crlfGitEnv(env, root))
   expect(await runGit(env, repo, 'config', '--list', '--name-only')).not.toContain('branch.topic.')
+})
+
+it('matches a worktree listed with forward slashes against its realpath', async () => {
+  const realWorktree = await realpath(worktree)
+  vi.spyOn(gitModule, 'listWorktrees').mockResolvedValueOnce([
+    { worktreePath: repo, branch: 'main', prunable: false },
+    {
+      worktreePath: `${realWorktree.replace(/\\/g, '/')}/`,
+      branch: 'topic',
+      prunable: false
+    }
+  ])
+  expect(await clean()).toEqual({ removed: true })
+  expect(existsSync(worktree)).toBe(false)
 })
