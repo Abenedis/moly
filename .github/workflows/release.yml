@@ -189,14 +189,23 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21'
       - run: npm ci
       - run: npm run build
       - name: Check the build is marked as a release
         run: node scripts/check-release-build.mjs out/main/build.json
+
+      # The signing secrets are handed to this Java, so it is one exact build, pinned by its checksum
+      # like the tool it runs, and not whatever a download service offers on the day of the release.
+      - name: Download the Java that runs CodeSignTool
+        env:
+          JDK_URL: https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_aarch64_mac_hotspot_21.0.13.1_2.tar.gz
+          JDK_SHA256: 48067f2b7c958ed104a9d8a5749be7d25220b0a356b4d2d1bcfaab3e16ad0b14
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/jdk.tar.gz" "$JDK_URL"
+          echo "$JDK_SHA256  $RUNNER_TEMP/jdk.tar.gz" | shasum -a 256 -c -
+          mkdir "$RUNNER_TEMP/jdk"
+          tar -xzf "$RUNNER_TEMP/jdk.tar.gz" -C "$RUNNER_TEMP/jdk" --strip-components 1
+          echo "$RUNNER_TEMP/jdk/Contents/Home/bin" >> "$GITHUB_PATH"
 
       - name: Download SSL.com CodeSignTool
         env:
