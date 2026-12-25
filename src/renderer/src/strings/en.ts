@@ -2538,7 +2538,7 @@ export const en = {
     firstRunBody:
       'Pick a folder on your Mac, then tell an agent what to build. Anything that needs you shows up here.',
     addProjectFolder: 'Add a project folder',
-firstRunWizard: {
+    firstRunWizard: {
       stepsLabel: 'First-run steps',
       step: {
         agents: 'Agents',
@@ -2550,7 +2550,7 @@ firstRunWizard: {
       agents: {
         title: 'Welcome to Moly Lab',
         lead:
-          'Your board is empty. Take three short steps, then start working with an agent on a ready project.',
+          'Your board is empty. The steps below are optional — use Add a project folder anytime to open an existing repo.',
         cliNote:
           'Moly reads each CLI from your terminal. On Windows, use Install when a tool is missing.',
         hintNone: 'You need at least one agent. Add the rest later in About.',
@@ -2560,7 +2560,7 @@ firstRunWizard: {
       account: {
         title: 'Sign in',
         lead:
-          'An account ties your plan limits to this space and lets agents act for you.',
+          'Link a provider for plan limits in this space. Claude and Codex can also use the sign-in already on this computer.',
         skip: 'Skip for now',
         signIn: 'Sign in',
         provider: {
@@ -2570,16 +2570,17 @@ firstRunWizard: {
         },
         status: {
           pickProvider:
-            'Pick a provider. You can skip this step, but sessions need an account to start.',
+            'Pick a provider. Claude and Codex can use your terminal sign-in; Grok needs an account in Moly. You can skip and sign in later.',
           pickSignIn: 'Sign in opens in your browser.',
           signedIn: 'Signed in. You can continue or pick another provider.',
-          skipped: 'Sign-in skipped. Go back to sign in, or continue without an account.'
+          skipped: 'Sign-in skipped. Go back to sign in, or continue to add a project.'
         }
       },
       project: {
         title: 'Project',
         lead:
-          'Moly creates a folder and adds it to your space. Then tell an agent what to build; Moly opens the worktree and session.'
+          'Open a folder you already have, or create a new one below. Then tell an agent what to build.',
+        orCreate: 'Or create a new folder below.'
       }
     },
     bulk: {

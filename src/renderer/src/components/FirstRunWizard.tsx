@@ -1,4 +1,4 @@
-import { LogIn } from 'lucide-react'
+import { LogIn, Plus } from 'lucide-react'
 import { withTilde } from '../../../shared/home-path'
 import type { Platform } from '../../../shared/platform'
 import { sidebarItems } from '../../../shared/sidebar-order'
@@ -14,6 +14,8 @@ import {
 } from '../../../shared/first-run-wizard'
 import {
   AGENT_KINDS,
+  defaultLimitId,
+  HAS_DEFAULT_LOGIN,
   type AccountHealth,
   type AccountKind,
   type AgentKind,
@@ -27,6 +29,7 @@ import { currentPlatform } from '../platform'
 import {
   accountLoginBusy,
   loginNoticeKey,
+  openNewProject,
   revealProject,
   run,
   startAccountLogin,
@@ -55,6 +58,14 @@ function vendorSignedIn(
   health: Record<string, AccountHealth | undefined>,
   vendor: AgentKind
 ): boolean {
+  for (const account of state.aiAccounts.filter(({ vendor: v }) => v === vendor)) {
+    const row = health[account.id]
+    if (row !== undefined && !needsAccountSignIn(row)) return true
+  }
+  if (HAS_DEFAULT_LOGIN[vendor]) {
+    const row = health[defaultLimitId(vendor)]
+    return row !== undefined && !needsAccountSignIn(row)
+  }
   const account = state.aiAccounts.find(({ vendor: v }) => v === vendor)
   if (!account) return false
   const row = health[account.id]
@@ -73,8 +84,7 @@ export function FirstRunWizard({ state }: { state: AppState }): React.JSX.Elemen
   const [accountSkipped, setAccountSkipped] = useState(false)
   const [pickedVendor, setPickedVendor] = useState<FirstRunAccountVendor | null>(null)
 
-  const signedIn =
-    pickedVendor !== null && vendorSignedIn(state, health, pickedVendor)
+  const signedIn = pickedVendor !== null && vendorSignedIn(state, health, pickedVendor)
   const account = { skipped: accountSkipped, signedIn }
 
   useEffect(() => {
@@ -110,6 +120,14 @@ export function FirstRunWizard({ state }: { state: AppState }): React.JSX.Elemen
 
   return (
     <div className="mx-auto mt-10 flex w-full max-w-[560px] flex-col gap-4 px-4 pb-8">
+      <header className="grid justify-items-center gap-2 text-center">
+        <h2 className="text-[15px] font-semibold">{t('board.firstRunTitle')}</h2>
+        <p className="text-xs text-muted">{t('board.firstRunBody')}</p>
+        <button type="button" className="btn btn-primary btn-lg mt-1" onClick={openNewProject}>
+          <Plus />
+          {t('board.addProjectFolder')}
+        </button>
+      </header>
       <nav
         className="flex flex-wrap justify-center gap-2"
         aria-label={t('board.firstRunWizard.stepsLabel')}
@@ -135,9 +153,7 @@ export function FirstRunWizard({ state }: { state: AppState }): React.JSX.Elemen
       </nav>
 
       <section className="working-card grid gap-4 p-4">
-        {step === 'agents' && (
-          <AgentsStep coverage={agentCliCoverage(current)} onNext={goNext} />
-        )}
+        {step === 'agents' && <AgentsStep coverage={agentCliCoverage(current)} onNext={goNext} />}
         {step === 'account' && (
           <AccountStep
             pickedVendor={pickedVendor}
@@ -190,7 +206,9 @@ function AgentsStep({
         ))}
       </ul>
       <p className="text-xs text-muted">
-        {t(`board.firstRunWizard.agents.hint${coverage === 'none' ? 'None' : coverage === 'all' ? 'All' : 'Some'}`)}
+        {t(
+          `board.firstRunWizard.agents.hint${coverage === 'none' ? 'None' : coverage === 'all' ? 'All' : 'Some'}`
+        )}
       </p>
       <footer className="flex justify-end border-t border-line pt-3">
         <button type="button" className="btn btn-primary" disabled={!ready} onClick={onNext}>
@@ -402,6 +420,11 @@ function ProjectStep({
         </h2>
         <p className="text-xs text-muted">{t('board.firstRunWizard.project.lead')}</p>
       </header>
+      <button type="button" className="btn btn-primary" onClick={openNewProject}>
+        <Plus />
+        {t('board.addProjectFolder')}
+      </button>
+      <p className="text-xs text-muted">{t('board.firstRunWizard.project.orCreate')}</p>
       <label className="field">
         {t('project.name')}
         <input

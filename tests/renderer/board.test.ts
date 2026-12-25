@@ -1,15 +1,15 @@
-﻿// @vitest-environment jsdom
+// @vitest-environment jsdom
 import { createElement } from 'react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { defaultState } from '../../src/main/store'
 import { Board } from '../../src/renderer/src/components/Board'
+import { currentPlatform } from '../../src/renderer/src/platform'
 import { useMoly } from '../../src/renderer/src/store'
 import { t } from '../../src/renderer/src/strings/t'
 import { shortcutLabel } from '../../src/shared/shortcuts'
-import { currentPlatform } from '../../src/renderer/src/platform'
+import { NO_READ_ERRORS } from '../fixtures/cli-check'
 import { button, click, flush, render, mockMoly } from '../fixtures/dom'
 import { sessionOf, taskOf } from '../fixtures/session'
-import { NO_READ_ERRORS } from '../fixtures/cli-check'
 
 const initial = useMoly.getState()
 beforeEach(() => {
@@ -20,7 +20,14 @@ beforeEach(() => {
     getOptions: vi.fn(async () => []),
     getSessionIdentity: vi.fn(async () => null),
     respondPermission: vi.fn(async () => {}),
-    sendQuickReply: vi.fn(async () => ({}))
+    sendQuickReply: vi.fn(async () => ({})),
+    getCliCheck: vi.fn(async () => ({
+      state: 'verified',
+      results: [],
+      current: { claude: '2.0', codex: null, grok: null },
+      readErrors: NO_READ_ERRORS,
+      verified: { claude: '2.0', codex: null }
+    }))
   })
 })
 
@@ -93,7 +100,6 @@ it('Now shows Needs you from every space and nothing else', async () => {
     .forEach((session) => {
       session.status = 'error'
     })
-  const paletteKey = shortcutLabel(state.settings.shortcuts.palette, currentPlatform())
   const { container } = render(createElement(Board, { state }))
   await flush()
   const attention = section(container, t('board.needsYou'))
@@ -102,10 +108,9 @@ it('Now shows Needs you from every space and nothing else', async () => {
   expect(attention.textContent).toContain('Work')
   expect(container.querySelectorAll('[role="meter"]')).toHaveLength(0)
   expect(container.textContent).not.toContain(t('board.newTask'))
+  const paletteKey = shortcutLabel(state.settings.shortcuts.palette, currentPlatform())
   const [before, after] = t('board.nothingRunning', { key: '\0' }).split('\0')
-  expect(section(container, t('board.runningTitle')).textContent).toContain(
-    before + paletteKey + after
-  )
+  expect(section(container, t('board.runningTitle')).textContent).toContain(before + paletteKey + after)
 })
 
 it('Running groups sessions by worktree with its space and opens a session from its row', async () => {
@@ -151,7 +156,30 @@ it('a space filter narrows Now and drops the space from group headers', async ()
   )
 })
 
-it('first run shows the three-step wizard starting on agents', async () => {
+it('first run keeps Add a project folder and shows the wizard', async () => {
+  const state = setup()
+  state.projects = []
+  state.tasks = []
+  state.sessions = []
+  useMoly.setState({
+    cliCheck: {
+      state: 'verified',
+      results: [],
+      current: { claude: '2.0', codex: null, grok: null },
+      readErrors: NO_READ_ERRORS,
+      verified: { claude: '2.0', codex: null }
+    }
+  })
+  const { container } = render(createElement(Board, { state }))
+  await flush()
+  expect(container.textContent).toContain(t('board.firstRunTitle'))
+  expect(container.textContent).toContain(t('board.firstRunBody'))
+  expect(container.textContent).toContain(t('board.firstRunWizard.step.agents'))
+  await click(button(container, t('board.addProjectFolder')))
+  expect(useMoly.getState().newProject).toEqual({})
+})
+
+it('first-run wizard advances to account when an agent CLI is present', async () => {
   const state = setup()
   state.projects = []
   state.tasks = []
@@ -168,9 +196,6 @@ it('first run shows the three-step wizard starting on agents', async () => {
   const { container } = render(createElement(Board, { state }))
   await flush()
   expect(container.textContent).toContain(t('board.firstRunWizard.agents.title'))
-  expect(container.textContent).toContain(t('board.firstRunWizard.step.agents'))
-  expect(container.textContent).toContain(t('board.firstRunWizard.step.account'))
-  expect(container.textContent).toContain(t('board.firstRunWizard.step.project'))
   await click(button(container, t('board.firstRunWizard.next')))
   expect(container.textContent).toContain(t('board.firstRunWizard.account.title'))
 })
