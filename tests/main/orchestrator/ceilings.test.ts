@@ -1,5 +1,5 @@
-import { writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { parsePayload } from '../../../src/main/ipc-payload'
 import type { DraftTask } from '../../../src/shared/orchestrator/plan'
@@ -117,6 +117,24 @@ describe('stops Moly enforces on full autopilot', () => {
     await work.approvePlan('p', goals()[0].id)
     expect(orchestrators.get('p').stops).toEqual([])
     expect(task().step).toBe('building')
+  })
+
+  it.each([
+    ['My App/.env', 'false'],
+    ['конфиг/.env', 'false'],
+    ['.env', 'true']
+  ])('stops a task that changes %s with diff.noprefix=%s', async (file, noprefix) => {
+    await runGit(env, repo, 'config', 'diff.noprefix', noprefix)
+    await goal()
+    await mkdir(dirname(join(worktree(), file)), { recursive: true })
+    await writeFile(join(worktree(), file), 'TOKEN=x\n')
+    await runGit(env, worktree(), 'add', file)
+    await runGit(env, worktree(), 'commit', '-m', 'Add env')
+    work.onTurnEnd(turn())
+    await vi.waitFor(() => expect(task().step).toBe('ready'), GIT_STEP)
+    expect(orchestrators.get('p').stops).toMatchObject([
+      { about: 'changes', reason: 'secrets', text: `This task touches secrets (${file}).` }
+    ])
   })
 
   it('stops a task whose changes touch secrets once it is ready, and only on full autopilot', async () => {

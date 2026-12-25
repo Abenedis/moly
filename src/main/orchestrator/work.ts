@@ -3815,7 +3815,18 @@ export class OrchestratorWork {
     const base = await this.taskBase(projectId, taskId, molyTask, env)
     return git(
       molyTask.worktreePath,
-      ['diff', '-U0', '--no-color', '--no-ext-diff', '--no-renames', `${base}...HEAD`],
+      [
+        '-c',
+        'core.quotePath=false',
+        'diff',
+        '-U0',
+        '--no-color',
+        '--no-ext-diff',
+        '--no-renames',
+        '--src-prefix=a/',
+        '--dst-prefix=b/',
+        `${base}...HEAD`
+      ],
       env
     )
   }
