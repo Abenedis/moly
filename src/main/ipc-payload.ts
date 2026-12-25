@@ -80,6 +80,7 @@ import {
   type AccountKind,
   type AccountLoginOptions,
   type ConfigModeInput,
+  SKILL_SOURCE_PICKS,
   type SkillImportInput,
   type GoalAction,
   type MolyApi,
@@ -1125,7 +1126,7 @@ const PAYLOADS: { [M in MolyMethod]: Params<Parameters<MolyApi[M]>> } = {
     ['name', text],
     ['taskId', nullableId]
   ],
-  pickSkillSource: [],
+  pickSkillSource: [['pick', oneOf(SKILL_SOURCE_PICKS)]],
   inspectSkillSource: [['input', skillImportInput]],
   addSkills: [
     ['input', skillImportInput],

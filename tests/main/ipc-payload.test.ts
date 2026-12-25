@@ -630,7 +630,8 @@ it('validates skill import sources, selections and target ids at IPC', () => {
     ['alpha'],
     ['base:claude']
   ])
-  expect(parsePayload('pickSkillSource', [])).toEqual([])
+  expect(parsePayload('pickSkillSource', ['zip'])).toEqual(['zip'])
+  expect(() => parsePayload('pickSkillSource', ['git'])).toThrow()
   expect(() => parsePayload('inspectSkillSource', [{ ...input, kind: 'http' }])).toThrow()
   expect(() => parsePayload('inspectSkillSource', [{ ...input, extra: true }])).toThrow()
   expect(() => parsePayload('addSkills', [input, ['alpha'], [42]])).toThrow()

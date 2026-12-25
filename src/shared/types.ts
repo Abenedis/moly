@@ -1735,7 +1735,7 @@ export interface MolyApi {
   readProjectSkills(projectId: string): Promise<ProjectSkill[]>
   createProjectSkill(projectId: string, name: string, description: string): Promise<void>
   openProjectSkill(projectId: string, name: string, taskId: string | null): Promise<void>
-  pickSkillSource(): Promise<string | null>
+  pickSkillSource(pick: SkillSourcePick): Promise<string | null>
   inspectSkillSource(input: SkillImportInput): Promise<SkillCandidate[]>
   addSkills(
     input: SkillImportInput,
@@ -2449,6 +2449,9 @@ export interface KeptPack {
 // Keyed by Tidy place key, then pack id.
 export type TidyKept = Record<string, Record<string, KeptPack>>
 
+// A Windows dialog shows either folders or files, so only macOS can offer both in one.
+export const SKILL_SOURCE_PICKS = ['any', 'folder', 'zip'] as const
+export type SkillSourcePick = (typeof SKILL_SOURCE_PICKS)[number]
 export interface SkillImportInput {
   kind: 'folder' | 'git' | 'zip'
   location: string

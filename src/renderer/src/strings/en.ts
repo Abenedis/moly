@@ -738,6 +738,8 @@ export const en = {
     sourceFolder: 'Folder on this Mac',
     sourceZip: 'Archive',
     choose: 'Choose…',
+    chooseFolder: 'Folder…',
+    chooseZip: 'Archive…',
     chooseSource: 'Choose a folder or archive',
     find: 'Find skills',
     finding: 'Fetching… looking for folders with SKILL.md',

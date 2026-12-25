@@ -147,6 +147,12 @@ import { platform } from './platform'
 declare const __BUILT_AT__: string
 declare const __CHANGELOG__: string
 
+const SKILL_SOURCE_DIALOGS = {
+  any: ['skills.chooseSource', 'openFile', 'openDirectory'],
+  folder: ['skills.sourceFolder', 'openDirectory'],
+  zip: ['skills.sourceZip', 'openFile']
+} as const
+
 const statKey = (path: string): Stats | undefined => statSync(path, { throwIfNoEntry: false })
 
 type Handlers = {
@@ -413,10 +419,11 @@ function molyHandlers({
     },
     readSkillRequests: () => skillAgents.pending(),
     resolveSkillRequest: (id, allow) => skillAgents.resolve(id, allow),
-    pickSkillSource: async () => {
+    pickSkillSource: async (pick) => {
+      const [title, ...properties] = SKILL_SOURCE_DIALOGS[pick]
       const picked = await dialog.showOpenDialog({
-        title: t('skills.chooseSource'),
-        properties: ['openFile', 'openDirectory'],
+        title: t(title),
+        properties,
         filters: [{ name: t('skills.sourceZip'), extensions: ['zip', 'skill'] }]
       })
       return picked.canceled ? null : (picked.filePaths[0] ?? null)
