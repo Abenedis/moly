@@ -21,11 +21,7 @@ export type WorkRuntime = {
   inTurn<T>(work: () => Promise<T>): Promise<T>
   macLimit(): TaskLimit
   homeTask(projectId: string): AppState['tasks'][number] | undefined
-  homeSession(
-    projectId: string,
-    agent: AgentKind,
-    options: CreateSessionOptions
-  ): Promise<string>
+  homeSession(projectId: string, agent: AgentKind, options: CreateSessionOptions): Promise<string>
   catchUpHome(projectId: string): Promise<void>
   freshFlow(
     name: string | null,
@@ -40,7 +36,11 @@ export type WorkRuntime = {
   takeOverHeld(projectId: string, reached: readonly LimitReached[]): Promise<void>
   mainRunIfDue(projectId: string): Promise<MachineHold | null>
   discardWork(projectId: string, task: OrchestratorTask): Promise<void>
-  isEmptyLeftover(projectId: string, molyTask: AppState['tasks'][number], removing: boolean): Promise<boolean>
+  isEmptyLeftover(
+    projectId: string,
+    molyTask: AppState['tasks'][number],
+    removing: boolean
+  ): Promise<boolean>
   reportMachineHeld(projectId: string, hold: MachineHold | null): void
   merge(projectId: string, taskId: string, by: MergedBy): Promise<unknown>
   unchangedMode(projectId: string, task: OrchestratorTask): unknown

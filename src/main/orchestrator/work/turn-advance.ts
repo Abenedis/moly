@@ -9,6 +9,7 @@ import {
 } from '../../../shared/orchestrator/checking'
 import type { OrchestratorTask } from '../../../shared/orchestrator/state'
 import type { WorkRecheck } from '../../../shared/types'
+import { workFlow } from '../../../shared/work-flow'
 import { defaultBranchOf } from '../../finish/merge-policy'
 import { git } from '../../git'
 import { readResolution, undoStoppedMerge, updateFrom } from '../local-merge'
@@ -30,9 +31,14 @@ export class TurnAdvance {
     private readonly mergeAccept: MergeAccept
   ) {}
 
+  private builderHasFlow(builderId: string): boolean {
+    const builder = this.host.d.state().sessions.find(({ id }) => id === builderId)
+    return Boolean(builder && workFlow(builder))
+  }
+
   async built(projectId: string, taskId: string, builderId: string): Promise<void> {
     const task = findTask(this.host.d.orchestrators.get(projectId), taskId)
-    if (!this.host.d.state().sessions.find(({ id }) => id === builderId)?.skillFlow) {
+    if (!this.builderHasFlow(builderId)) {
       this.host.test(projectId, taskId)
       return
     }
@@ -95,10 +101,7 @@ export class TurnAdvance {
   }
 
   // The work item the task's checks are opened under.
-  checkedWork(
-    projectId: string,
-    task: OrchestratorTask
-  ): { title: string; ticket?: string } {
+  checkedWork(projectId: string, task: OrchestratorTask): { title: string; ticket?: string } {
     const goal = this.host.d.orchestrators.get(projectId).goals.find(({ id }) => id === task.goalId)
     return {
       title: task.title,
@@ -122,11 +125,7 @@ export class TurnAdvance {
     return next
   }
 
-  async advanceNow(
-    projectId: string,
-    taskId: string,
-    trigger: CheckingTrigger
-  ): Promise<void> {
+  async advanceNow(projectId: string, taskId: string, trigger: CheckingTrigger): Promise<void> {
     const checking = (): OrchestratorTask | undefined => {
       const task = this.host.d.orchestrators.get(projectId).tasks.find(({ id }) => id === taskId)
       return task?.step === 'checking' && task.status === 'running' && task.check ? task : undefined
@@ -206,8 +205,7 @@ export class TurnAdvance {
       )
       return
     }
-    if (!this.host.d.state().sessions.find(({ id }) => id === builderId)?.skillFlow)
-      return this.host.test(projectId, task.id)
+    if (!this.builderHasFlow(builderId)) return this.host.test(projectId, task.id)
     this.host.d.orchestrators.dispatch(projectId, {
       type: 'task-checking',
       taskId: task.id,

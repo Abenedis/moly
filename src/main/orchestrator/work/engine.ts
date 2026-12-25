@@ -223,7 +223,8 @@ export class OrchestratorWork {
     })
     this.batches = new MergeBatchRuns({
       ...d,
-      fetchReadyStart: (repoPath, main, env) => this.mergeAccept.fetchReadyStart(repoPath, main, env),
+      fetchReadyStart: (repoPath, main, env) =>
+        this.mergeAccept.fetchReadyStart(repoPath, main, env),
       testRoom: (projectId, key) => this.testing.testRoom(projectId, key),
       testRun: (key, command, cwd, room) => this.testing.testRun(key, command, cwd, room),
       runPlan: (projectId, key, plan, cwd, room, holds) =>
@@ -1055,7 +1056,8 @@ export class OrchestratorWork {
     const outcome = await this.inTurn(async (): Promise<FilesInTheWay | null> => {
       const order = this.acceptSend.acceptable(projectId, taskId)
       try {
-        if (!this.acceptSend.agentsAtWork(order)) return await this.acceptSend.acceptInOrder(projectId, order)
+        if (!this.acceptSend.agentsAtWork(order))
+          return await this.acceptSend.acceptInOrder(projectId, order)
       } catch (error) {
         if (!this.acceptSend.agentsAtWork(order)) throw error
       }
@@ -1131,8 +1133,7 @@ export class OrchestratorWork {
   }
 
   async pullsRead(view: PullRequestsView): Promise<void> {
-    for (const projectId of await this.acceptSend.pullsRead(view))
-      void this.startQueued(projectId)
+    for (const projectId of await this.acceptSend.pullsRead(view)) void this.startQueued(projectId)
   }
 
   async onTurnEnd(turn: TurnEnd): Promise<void> {
@@ -1226,11 +1227,7 @@ export class OrchestratorWork {
     }
   }
 
-  homeSession(
-    projectId: string,
-    agent: AgentKind,
-    options: CreateSessionOptions
-  ): Promise<string> {
+  homeSession(projectId: string, agent: AgentKind, options: CreateSessionOptions): Promise<string> {
     return this.homeRepo.homeSession(projectId, agent, options)
   }
 
@@ -1246,11 +1243,7 @@ export class OrchestratorWork {
     return this.homeRepo.isEmptyLeftover(projectId, molyTask, removing)
   }
 
-  async start(
-    projectId: string,
-    task: OrchestratorTask,
-    carryOnText?: string
-  ): Promise<void> {
+  async start(projectId: string, task: OrchestratorTask, carryOnText?: string): Promise<void> {
     return this.lifecycle.start(projectId, task, carryOnText)
   }
 
@@ -1286,12 +1279,12 @@ export class OrchestratorWork {
   // The builder says the task is built: a builder with a skill flow has its checks run first, any
   // other goes straight to the project's tests, and so does handed-over work with no changes, on to
   // the close of a task with nothing to merge.
-  private async built(projectId: string, taskId: string, builderId: string) {
+  private async built(projectId: string, taskId: string, builderId: string): Promise<void> {
     return this.turnAdvance.built(projectId, taskId, builderId)
   }
 
-  private advance(projectId: string, taskId: string, trigger: CheckingTrigger) {
-    this.turnAdvance.advance(projectId, taskId, trigger)
+  private advance(projectId: string, taskId: string, trigger: CheckingTrigger): Promise<void> {
+    return this.turnAdvance.advance(projectId, taskId, trigger)
   }
 
   async itemChanged(sessionId: string): Promise<void> {
@@ -1313,11 +1306,11 @@ export class OrchestratorWork {
       .pendingPrompts.some((prompt) => prompt.sessionId === sessionId && prompt.status === 'queued')
   }
 
-  private test(projectId: string, taskId: string) {
+  private test(projectId: string, taskId: string): void {
     this.testing.test(projectId, taskId)
   }
 
-  private async retestDependents(projectId: string, mergedId: string) {
+  private async retestDependents(projectId: string, mergedId: string): Promise<void> {
     return this.turnAdvance.retestDependents(projectId, mergedId)
   }
 
@@ -1330,9 +1323,11 @@ export class OrchestratorWork {
   }
 
   // A builder held after a quit is resumed first, or the words would wait behind its held work.
-  private async carryOn(projectId: string,
+  private async carryOn(
+    projectId: string,
     task: OrchestratorTask,
-    text = tEnglish('orchestrator.agent.carryOn')) {
+    text = tEnglish('orchestrator.agent.carryOn')
+  ): Promise<void> {
     return this.turnAdvance.carryOn(projectId, task, text)
   }
 
@@ -1471,36 +1466,39 @@ export class OrchestratorWork {
       this.d.sessions.notice(sessionId, text)
   }
 
-  unchangedMode(projectId: string, task: OrchestratorTask) {
+  unchangedMode(projectId: string, task: OrchestratorTask): UnchangedMode {
     return this.mergeAccept.unchangedMode(projectId, task)
   }
 
-  async settleUnchanged(projectId: string,
-    taskId: string,
-    mode: UnchangedMode) {
+  async settleUnchanged(projectId: string, taskId: string, mode: UnchangedMode): Promise<boolean> {
     return this.mergeAccept.settleUnchanged(projectId, taskId, mode)
   }
 
-  private async closeFound(projectId: string, taskId: string) {
+  private async closeFound(projectId: string, taskId: string): Promise<void> {
     return this.mergeAccept.closeFound(projectId, taskId)
   }
 
-  async merge(projectId: string,
+  async merge(
+    projectId: string,
     taskId: string,
     by: MergedBy,
-    setAside = false) {
+    setAside = false
+  ): Promise<import('./pipeline-types').MergeOutcome> {
     return this.mergeAccept.merge(projectId, taskId, by, setAside)
   }
 
-  private async followPull(projectId: string, taskId: string) {
+  private async followPull(projectId: string, taskId: string): Promise<boolean> {
     return this.mergeAccept.followPull(projectId, taskId)
   }
 
-  private fixesToPush(projectId: string, taskId: string) {
+  private fixesToPush(
+    projectId: string,
+    taskId: string
+  ): import('../../../shared/orchestrator/state').TaskPull | undefined {
     return this.mergeAccept.fixesToPush(projectId, taskId)
   }
 
-  private async pushFixes(projectId: string, taskId: string, number: number) {
+  private async pushFixes(projectId: string, taskId: string, number: number): Promise<void> {
     return this.mergeAccept.pushFixes(projectId, taskId, number)
   }
 
@@ -1521,11 +1519,11 @@ export class OrchestratorWork {
     return null
   }
 
-  private async mainTip(projectId: string) {
+  private async mainTip(projectId: string): Promise<MainTip> {
     return this.testing.mainTip(projectId)
   }
 
-  private startMainRun(projectId: string, main: MainTip, release: () => void) {
+  private startMainRun(projectId: string, main: MainTip, release: () => void): void {
     this.testing.startMainRun(projectId, main, release)
   }
 
@@ -1533,4 +1531,3 @@ export class OrchestratorWork {
     return this.ctx.inTurn(work)
   }
 }
-

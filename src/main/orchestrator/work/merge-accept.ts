@@ -55,11 +55,7 @@ export class MergeAccept {
   // A ready task whose branch has no commits beyond main and what its dependencies merged needed
   // no code change; closed, it is recorded done once its worktree is removed, and a refused removal
   // throws WorktreeKept with the task left in Ready. Gives back whether the task had nothing to merge.
-  async settleUnchanged(
-    projectId: string,
-    taskId: string,
-    mode: UnchangedMode
-  ): Promise<boolean> {
+  async settleUnchanged(projectId: string, taskId: string, mode: UnchangedMode): Promise<boolean> {
     const orchestrator = this.host.d.orchestrators.get(projectId)
     const task = findTask(orchestrator, taskId)
     const state = this.host.d.state()
@@ -151,7 +147,7 @@ export class MergeAccept {
         const kind = await this.takeIn(projectId, taskId, molyTask, lock, by, into)
         if (kind === 'conflict' && setAside)
           tellWork(
-          this.host.d,
+            this.host.d,
             projectId,
             t('orchestrator.copiesAside.conflict', { title: task.title, target: main })
           )
@@ -297,7 +293,11 @@ export class MergeAccept {
     const facts = await readAcceptFacts(repoPath, molyTask, target, env)
     const refusal =
       acceptRefusal(facts, 'pull') ??
-      sendRefusal(this.host.d.orchestrators.get(projectId), task, (await this.host.mainTip(projectId)).commit)
+      sendRefusal(
+        this.host.d.orchestrators.get(projectId),
+        task,
+        (await this.host.mainTip(projectId)).commit
+      )
     if (refusal) throw new Error(refusal)
     const head = await pushBranch(repoPath, branch, env)
     const repository = this.host.ctx.pulls.repositories[projectId]
@@ -440,7 +440,9 @@ export class MergeAccept {
     const env = await this.host.d.gitEnv(projectId)
     const { behind } = await catchUpTarget(repoPath, pull.target, env)
     if (behind !== null)
-      this.host.d.report(t('orchestrator.pull.behind', { title, target: pull.target, reason: behind }))
+      this.host.d.report(
+        t('orchestrator.pull.behind', { title, target: pull.target, reason: behind })
+      )
     await this.merged(projectId, taskId, { pull }, molyTask?.builderSessionId)
     if (!molyTask) return
     const lock = this.host.d.sessions.lockTask(molyTask.id, 'orchestrator.acceptLocked')

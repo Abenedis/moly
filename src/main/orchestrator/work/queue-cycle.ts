@@ -140,7 +140,12 @@ export class QueueCycle {
   private async readTicketStates(projectId: string): Promise<Map<string, LinearState>> {
     const { linear } = this.w.d
     const ids = ticketIdsToRead(this.w.d.orchestrators.get(projectId))
-    if (!linear || this.w.ctx.disposed || !this.w.d.orchestrators.canAct(projectId) || ids.length === 0)
+    if (
+      !linear ||
+      this.w.ctx.disposed ||
+      !this.w.d.orchestrators.canAct(projectId) ||
+      ids.length === 0
+    )
       return new Map()
     try {
       const states = await linear.ticketStates(projectId, ids)

@@ -11,10 +11,18 @@ export type WorkPipelineHost = WorkRuntime & {
     molyTaskId: string
     sessionId: string
   } | null
-  stuckOn(projectId: string, taskId: string, error: unknown, agent?: import('../../../shared/types').AgentKind): void
+  stuckOn(
+    projectId: string,
+    taskId: string,
+    error: unknown,
+    agent?: import('../../../shared/types').AgentKind
+  ): void
   retryStuckSoon(projectId: string): void
   promptQueued(sessionId: string): boolean
-  builderBusy(builderId: string, trigger: import('../../../shared/orchestrator/checking').CheckingTrigger): boolean
+  builderBusy(
+    builderId: string,
+    trigger: import('../../../shared/orchestrator/checking').CheckingTrigger
+  ): boolean
   setUp(
     projectId: string,
     task: import('../../../shared/orchestrator/state').OrchestratorTask,
@@ -59,7 +67,7 @@ export type TestingHost = WorkPipelineHost & {
     projectId: string,
     taskId: string,
     trigger: import('../../../shared/orchestrator/checking').CheckingTrigger
-  ): void
+  ): Promise<void>
 }
 
 export type MergeAcceptHost = WorkPipelineHost & {

@@ -1,7 +1,11 @@
 import type { WorkContext } from './context'
 import type { WorkDeps } from './deps'
 import type { UnchangedMode } from '../../../shared/orchestrator/merging'
-import type { MergedBy, OrchestratorState, OrchestratorTask } from '../../../shared/orchestrator/state'
+import type {
+  MergedBy,
+  OrchestratorState,
+  OrchestratorTask
+} from '../../../shared/orchestrator/state'
 export type AcceptSendHost = {
   readonly d: WorkDeps
   readonly ctx: WorkContext

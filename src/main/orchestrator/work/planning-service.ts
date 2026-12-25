@@ -16,7 +16,12 @@ import {
   planDocument,
   planDocumentPath
 } from '../../../shared/orchestrator/plan-check'
-import type { OrchestratorGoal, PlannedTask, PlanFailure, PlanHold } from '../../../shared/orchestrator/state'
+import type {
+  OrchestratorGoal,
+  PlannedTask,
+  PlanFailure,
+  PlanHold
+} from '../../../shared/orchestrator/state'
 import { afterBuilderTurn } from '../flow'
 import { messageOf } from '../../../shared/errors'
 import { removeInWorktree, writeAtomicInWorktree } from '../../worktree-fs'
@@ -46,11 +51,7 @@ export class PlanningService {
     this.removePlanners(projectId)
   }
 
-  async startPlanner(
-    projectId: string,
-    goal: OrchestratorGoal,
-    changes?: string
-  ): Promise<void> {
+  async startPlanner(projectId: string, goal: OrchestratorGoal, changes?: string): Promise<void> {
     const prompt =
       changes === undefined ? plannerPrompt(goal) : `${plannerPrompt(goal)}\n\n${changes}`
     try {
@@ -213,7 +214,11 @@ export class PlanningService {
       return
     if (this.w.promptQueued(turn.sessionId)) return
     void this.w.inTurn(async () => {
-      const goal = plannedBy(this.w.d.state(), this.w.d.orchestrators.get(projectId), turn.sessionId)
+      const goal = plannedBy(
+        this.w.d.state(),
+        this.w.d.orchestrators.get(projectId),
+        turn.sessionId
+      )
       if (goal) this.failPlan(projectId, goal.id, outcome === 'built' ? 'no-plan' : 'stopped')
       this.removePlanners(projectId, turn.sessionId)
     })
@@ -232,7 +237,12 @@ export class PlanningService {
   failPlan(projectId: string, goalId: string, reason: PlanFailure, error?: unknown): void {
     const goal = this.w.d.orchestrators.get(projectId).goals.find(({ id }) => id === goalId)
     if (goal?.plan.state === 'planning')
-      this.w.d.orchestrators.dispatch(projectId, { type: 'plan-failed', goalId, reason, at: stamp() })
+      this.w.d.orchestrators.dispatch(projectId, {
+        type: 'plan-failed',
+        goalId,
+        reason,
+        at: stamp()
+      })
     if (error !== undefined) this.w.d.report(messageOf(error))
   }
 }

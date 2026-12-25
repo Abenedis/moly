@@ -40,7 +40,11 @@ export class WorkContext {
     this.roomWaits.clear()
   }
 
-  retryWhenRoom(projectId: string, kind: HeavyKind, startQueued: (projectId: string) => Promise<void>): void {
+  retryWhenRoom(
+    projectId: string,
+    kind: HeavyKind,
+    startQueued: (projectId: string) => Promise<void>
+  ): void {
     if (this.disposed) return
     const drop = this.deps.heavyWork.whenRoom(projectId, kind, () => {
       this.roomWaits.delete(projectId)

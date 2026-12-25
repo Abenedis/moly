@@ -33,17 +33,18 @@ export class TurnEndHandler {
           : outcome === 'not-started'
             ? notStartedReason(session.agent, turn.error)
             : t('orchestrator.sentPull.fixStuck')
-      await this.host.inTurn(() => this.host.sentPulls.fixTurnEnded(projectId, fixing, failure)).catch(
-        (error: unknown) => this.host.d.report(messageOf(error))
-      )
+      await this.host
+        .inTurn(() => this.host.sentPulls.fixTurnEnded(projectId, fixing, failure))
+        .catch((error: unknown) => this.host.d.report(messageOf(error)))
       return
     }
     const task = workingTask(this.host.d.orchestrators.get(projectId), molyTask.id)
     if (!task) return
     if (session.checker) {
       if (task.step !== 'checking') return
-      if (afterBuilderTurn(turn, session.agent) === 'connection') this.waitForConnection(projectId, task)
-      else this.host.advance(projectId, task.id, 'checker')
+      if (afterBuilderTurn(turn, session.agent) === 'connection')
+        this.waitForConnection(projectId, task)
+      else await this.host.advance(projectId, task.id, 'checker')
       return
     }
     if (molyTask.builderSessionId !== turn.sessionId) return
@@ -72,7 +73,7 @@ export class TurnEndHandler {
       })
       void this.host.slotFreed(projectId)
     } else if (task.step === 'building') await this.host.built(projectId, task.id, turn.sessionId)
-    else this.host.advance(projectId, task.id, 'builder')
+    else await this.host.advance(projectId, task.id, 'builder')
   }
 
   async connectionBack(projectIds: readonly string[]): Promise<void> {
@@ -82,14 +83,20 @@ export class TurnEndHandler {
         .get(projectId)
         .tasks.filter(({ status }) => status === 'waits-connection')
       for (const { id } of waiting) {
-        await this.host.inTurn(async () => {
-          const task = this.host.d.orchestrators.get(projectId).tasks.find((one) => one.id === id)
-          if (task?.status !== 'waits-connection') return
-          const builder = this.host.builderOf(task)
-          if (task.step === 'building' && builder && this.host.builderBusy(builder.sessionId, 'checker'))
-            this.host.resumeTask(projectId, id)
-          else await this.host.retryNow(projectId, id)
-        }).catch((error: unknown) => this.host.d.report(messageOf(error)))
+        await this.host
+          .inTurn(async () => {
+            const task = this.host.d.orchestrators.get(projectId).tasks.find((one) => one.id === id)
+            if (task?.status !== 'waits-connection') return
+            const builder = this.host.builderOf(task)
+            if (
+              task.step === 'building' &&
+              builder &&
+              this.host.builderBusy(builder.sessionId, 'checker')
+            )
+              this.host.resumeTask(projectId, id)
+            else await this.host.retryNow(projectId, id)
+          })
+          .catch((error: unknown) => this.host.d.report(messageOf(error)))
         await this.host.startQueued(projectId)
       }
       if (this.host.ctx.disposed) return

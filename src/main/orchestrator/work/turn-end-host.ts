@@ -14,7 +14,7 @@ export type TurnEndHost = {
   planChecked(sessionId: string): Promise<boolean>
   plannerTurnEnded(projectId: string, turn: TurnEnd, agent: AgentKind): void
   readonly sentPulls: SentPulls
-  advance(projectId: string, taskId: string, trigger: CheckingTrigger): void
+  advance(projectId: string, taskId: string, trigger: CheckingTrigger): Promise<void>
   built(projectId: string, taskId: string, builderId: string): Promise<void>
   builderOf(task: OrchestratorTask): { molyTaskId: string; sessionId: string } | null
   builderBusy(builderId: string, trigger: CheckingTrigger): boolean

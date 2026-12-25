@@ -20,7 +20,13 @@ export function checkRemarksFixed(d: WorkDeps, builderId: string | undefined): n
   return (session?.work?.items ?? []).reduce((sum, { counts }) => sum + counts.applied, 0)
 }
 
-function sayLinear(d: WorkDeps, ctx: WorkContext, projectId: string, line: string, channel = projectId): void {
+function sayLinear(
+  d: WorkDeps,
+  ctx: WorkContext,
+  projectId: string,
+  line: string,
+  channel = projectId
+): void {
   if (ctx.linearSaid.get(channel) === line) return
   const sessionId = workConversationId(d, projectId)
   if (!sessionId) return

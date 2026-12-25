@@ -137,7 +137,10 @@ export class AcceptSend {
         const refusal = sendRefusal(state, task, tested)
         if (refusal) throw new Error(refusal)
       }
-      const built: { group: import('../../../shared/orchestrator/sending').SendGroup; commit: string }[] = []
+      const built: {
+        group: import('../../../shared/orchestrator/sending').SendGroup
+        commit: string
+      }[] = []
       for (const group of checked.groups) {
         const tips = group.tasks.map(({ id, merge }) => ({
           id,
@@ -200,9 +203,7 @@ export class AcceptSend {
   }
 
   async mergeSent(projectId: string, number: number): Promise<void> {
-    await this.host.inTurn(() =>
-      this.sentPulls.merge(projectId, number, this.openPulls(projectId))
-    )
+    await this.host.inTurn(() => this.sentPulls.merge(projectId, number, this.openPulls(projectId)))
   }
 
   fixSent(projectId: string, number: number, taskId: string): Promise<void> {

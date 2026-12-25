@@ -24,12 +24,8 @@ import {
   sessionForHandOver
 } from '../hand-over'
 import type { HandOverWay } from '../../../shared/orchestrator/hand-over'
-import {
-  builderNow,
-  builderPrompt,
-  builderTestLines
-} from '../flow'
-import { handedConversation } from '../hand-over'
+import { builderNow, builderPrompt, builderTestLines } from '../flow'
+import { handedConversation, type HandedConversation } from '../hand-over'
 import { builderBinding } from './builder-lookup'
 import { checkRemarksFixed, moveTicket, recordedCost } from './ticket-move'
 import { updateFrom, type TargetUpdate } from '../local-merge'
@@ -69,14 +65,9 @@ export class TaskLifecycle {
     else await this.continueAt(projectId, task, carryOnText)
   }
 
-  async continueAt(
-    projectId: string,
-    task: OrchestratorTask,
-    carryOnText?: string
-  ): Promise<void> {
+  async continueAt(projectId: string, task: OrchestratorTask, carryOnText?: string): Promise<void> {
     if (task.step === 'building') {
-      if (task.setUpFrom !== SETUP_FAILED)
-        return this.host.carryOn(projectId, task, carryOnText)
+      if (task.setUpFrom !== SETUP_FAILED) return this.host.carryOn(projectId, task, carryOnText)
       const builder = this.builderOf(task)
       const molyTask = this.host.d.state().tasks.find(({ id }) => id === task.molyTaskId)
       try {
@@ -99,7 +90,7 @@ export class TaskLifecycle {
         this.host.d.readPulls(projectId)
         return
       case 'checks': {
-        this.host.advance(projectId, task.id, 'resume')
+        await this.host.advance(projectId, task.id, 'resume')
         const after = findTask(this.host.d.orchestrators.get(projectId), task.id)
         if (after.status === 'running' && after.check?.phase === 'checks')
           await this.host.carryOn(projectId, after, carryOnText)
@@ -145,11 +136,7 @@ export class TaskLifecycle {
     return hasFreeAccount(state, projectId, task.builder.agent, limits)
   }
 
-  async start(
-    projectId: string,
-    task: OrchestratorTask,
-    carryOnText?: string
-  ): Promise<void> {
+  async start(projectId: string, task: OrchestratorTask, carryOnText?: string): Promise<void> {
     try {
       const builder = this.builderOf(task)
       const builds = this.builderChoice(projectId, task)
@@ -243,13 +230,19 @@ export class TaskLifecycle {
         this.host.d.orchestrators.dispatch(projectId, event)
       if (this.host.d.orchestrators.get(projectId).settings.fastMode)
         this.host.reachFastMode(
-          workSessions(this.host.d.state(), projectId).filter((session) => session.taskId === taskId),
+          workSessions(this.host.d.state(), projectId).filter(
+            (session) => session.taskId === taskId
+          ),
           'on'
         )
       const { status } = byId(this.host.d.state().sessions, builder.id, 'session')
       if (status === 'running' || status === 'queued') return
       if (built) await this.host.built(projectId, ids.taskId, builder.id)
-      else await this.host.carryOn(projectId, findTask(this.host.d.orchestrators.get(projectId), ids.taskId))
+      else
+        await this.host.carryOn(
+          projectId,
+          findTask(this.host.d.orchestrators.get(projectId), ids.taskId)
+        )
     })
   }
 
@@ -299,7 +292,10 @@ export class TaskLifecycle {
   }
 
   async reconcileNow(projectId: string): Promise<void> {
-    if (this.host.d.orchestrators.get(projectId).fullRun.running && !this.host.ctx.mainRuns.has(projectId))
+    if (
+      this.host.d.orchestrators.get(projectId).fullRun.running &&
+      !this.host.ctx.mainRuns.has(projectId)
+    )
       this.host.d.orchestrators.dispatch(projectId, { type: 'full-run-stopped', at: stamp() })
     const { projects } = this.host.d.state()
     const { repoPath } = byId(projects, projectId, 'project')
@@ -312,7 +308,8 @@ export class TaskLifecycle {
       tasks,
       await this.host.d.gitEnv(projectId)
     )
-    for (const id of [...this.host.ctx.testing.keys(), ...this.host.ctx.advancing.keys()]) reality.delete(id)
+    for (const id of [...this.host.ctx.testing.keys(), ...this.host.ctx.advancing.keys()])
+      reality.delete(id)
     for (const { taskId, event, remedy } of reconcileTasks(
       this.host.d.orchestrators.get(projectId),
       reality,
@@ -324,7 +321,9 @@ export class TaskLifecycle {
         continue
       }
       const { molyTaskId } = findTask(this.host.d.orchestrators.get(projectId), taskId)
-      const builderId = this.host.d.state().tasks.find(({ id }) => id === molyTaskId)?.builderSessionId
+      const builderId = this.host.d
+        .state()
+        .tasks.find(({ id }) => id === molyTaskId)?.builderSessionId
       this.host.d.orchestrators.dispatch(projectId, {
         ...event,
         checkRemarksFixed: checkRemarksFixed(this.host.d, builderId),
@@ -415,12 +414,13 @@ export class TaskLifecycle {
     const task = byId(this.host.d.orchestrators.get(projectId).tasks, taskId, 'orchestratorTask')
     try {
       const molyTask = byId(this.host.d.state().tasks, task.molyTaskId ?? '', 'task')
-      const builder = this.host.d.state().sessions.find(({ id }) => id === molyTask.builderSessionId)
+      const builder = this.host.d
+        .state()
+        .sessions.find(({ id }) => id === molyTask.builderSessionId)
       if (remedy === 'rerun-tests') return this.host.test(projectId, taskId)
       if (remedy === 'restart-checks' || remedy === 'replace-checkers') {
         if (builder?.quitWork) await this.host.d.sessions.resumeQuitWork(builder.id)
-        this.host.advance(projectId, taskId, 'restart')
-        return
+        return await this.host.advance(projectId, taskId, 'restart')
       }
       if (!builder) throw new Error(t('orchestrator.noBuilder'))
       else if (builder.quitWork) await this.host.d.sessions.resumeQuitWork(builder.id)
@@ -443,7 +443,11 @@ export class TaskLifecycle {
     const target = (await this.landsInReady(projectId))
       ? READY_BRANCH
       : defaultBranchOf(molyTask.baseRef)
-    const update = await updateFrom(molyTask.worktreePath, main, await this.host.d.gitEnv(projectId))
+    const update = await updateFrom(
+      molyTask.worktreePath,
+      main,
+      await this.host.d.gitEnv(projectId)
+    )
     return { target, update }
   }
 
@@ -553,7 +557,11 @@ export class TaskLifecycle {
       ...this.host.d.startOptions(projectId, agent),
       model,
       effort,
-      ...(await this.host.freshFlow(this.host.d.orchestrators.get(projectId).settings.taskChecks, 'code', {}))
+      ...(await this.host.freshFlow(
+        this.host.d.orchestrators.get(projectId).settings.taskChecks,
+        'code',
+        {}
+      ))
     }
   }
 
@@ -577,7 +585,9 @@ export class TaskLifecycle {
     return builderBinding(this.host.d, task)
   }
 
-  private async conversationOf(sessionId: string) {
+  private async conversationOf(
+    sessionId: string
+  ): Promise<HandedConversation | { kind: 'summary'; text: string }> {
     const items = this.host.d.sessions.transcriptSnapshot(sessionId)
     if (items.length > 0) return handedConversation(items)
     return { kind: 'summary' as const, text: await this.host.d.sessions.savedSummary(sessionId) }

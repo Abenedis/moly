@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto'
 import { byId } from '../../../shared/by-id'
 import { messageOf } from '../../../shared/errors'
 import type { StopKind } from '../../../shared/orchestrator/state'
-import type { OrchestratorEvent, OrchestratorTask, TaskTestsRan } from '../../../shared/orchestrator/state'
+import type {
+  OrchestratorEvent,
+  OrchestratorTask,
+  TaskTestsRan
+} from '../../../shared/orchestrator/state'
 import {
   failedTests,
   fixGoalText,
@@ -86,7 +90,12 @@ export class TestingRunner {
     }
     const stuck = (notice: string, kind: StopKind): void => {
       if (!holds()) return
-      this.host.d.orchestrators.dispatch(projectId, { type: 'task-stuck', taskId, kind, at: stamp() })
+      this.host.d.orchestrators.dispatch(projectId, {
+        type: 'task-stuck',
+        taskId,
+        kind,
+        at: stamp()
+      })
       this.host.notice(builderId, notice)
       this.host.retryStuckSoon(projectId)
     }
@@ -115,36 +124,24 @@ export class TestingRunner {
       if (stop) this.host.d.orchestrators.dispatch(projectId, stop)
     }
     try {
-      const [packageJson, goMod] = await Promise.all([
-        readInWorktree(molyTask.worktreePath, 'package.json'),
-        readInWorktree(molyTask.worktreePath, 'go.mod')
-      ])
-      if (!holds()) return
       const changedFiles = parseDiff(await this.taskDiff(projectId, taskId, molyTask)).map(
         ({ path }) => path
       )
-      const orchestrator = this.host.d.orchestrators.get(projectId)
-      const { testsPerTask, taskTestCommand } = orchestrator.settings
-      const plan = taskTestPlan({
-        packageJson: packageJson?.toString('utf8') ?? null,
-        changedFiles,
-        goPackages: goMod ? await this.goPackages(projectId, molyTask) : null,
-        testsPerTask,
-        workers: this.host.d.heavyWork.share('testRound'),
-        customCommand: taskTestCommand
-      })
+      if (!holds()) return
+      const { plan, packageJson, goMod } = await this.testPlanIn(
+        projectId,
+        molyTask.worktreePath,
+        changedFiles
+      )
       const rerun = testRerun(
-        byId(orchestrator.goals, first.goalId, 'goal').source,
-        packageJson?.toString('utf8') ?? ''
+        byId(this.host.d.orchestrators.get(projectId).goals, first.goalId, 'goal').source,
+        packageJson ?? ''
       )
       if (!holds()) return
       if (!plan.typecheck && plan.tests.kind === 'none' && !rerun) {
         // The batch run catches what a task's own tests cannot name; only a project with no tests
         // at all is ready untested.
-        await ready(
-          !hasScript(packageJson?.toString('utf8') ?? null, 'test') && !goMod,
-          changedFiles
-        )
+        await ready(!hasScript(packageJson, 'test') && !goMod, changedFiles)
         return
       }
       toTests()
@@ -292,36 +289,28 @@ export class TestingRunner {
     projectId: string,
     cwd: string,
     changedFiles: string[]
-  ): Promise<{ plan: TaskTestPlan }> {
-    const [packageFile, goMod] = await Promise.all([
+  ): Promise<{ plan: TaskTestPlan; packageJson: string | null; goMod: boolean }> {
+    const [packageFile, goModFile] = await Promise.all([
       readInWorktree(cwd, 'package.json'),
       readInWorktree(cwd, 'go.mod')
     ])
     const packageJson = packageFile?.toString('utf8') ?? null
     const { testsPerTask, taskTestCommand } = this.host.d.orchestrators.get(projectId).settings
-    const goPackages = goMod
-      ? new Set(
-          (await git(cwd, ['ls-files', '-z', '--', '*.go'], await this.host.d.gitEnv(projectId)))
-            .split('\0')
-            .filter(Boolean)
-            .map((file) => file.split('/').slice(0, -1).join('/'))
-        )
-      : null
     const plan = taskTestPlan({
       packageJson,
       changedFiles,
-      goPackages,
+      goPackages: goModFile ? await this.goPackages(projectId, cwd) : null,
       testsPerTask,
       workers: this.host.d.heavyWork.share('testRound'),
       customCommand: taskTestCommand
     })
-    return { plan }
+    return { plan, packageJson, goMod: goModFile !== null }
   }
 
   // The folders holding the project's Go files, '' for the module root.
-  async goPackages(projectId: string, molyTask: Task): Promise<Set<string>> {
+  async goPackages(projectId: string, cwd: string): Promise<Set<string>> {
     const files = await git(
-      molyTask.worktreePath,
+      cwd,
       ['ls-files', '-z', '--', '*.go'],
       await this.host.d.gitEnv(projectId)
     )
@@ -537,7 +526,12 @@ export class TestingRunner {
     const task = this.host.d.orchestrators.get(projectId).tasks.find(({ id }) => id === taskId)
     if (task?.step !== 'checking' || !task.check || (task.check.waitsForRoom ?? null) === hold)
       return
-    this.host.d.orchestrators.dispatch(projectId, { type: 'task-room-wait', taskId, hold, at: stamp() })
+    this.host.d.orchestrators.dispatch(projectId, {
+      type: 'task-room-wait',
+      taskId,
+      hold,
+      at: stamp()
+    })
   }
 
   // Tested tasks merge on their own in order, unless the project's merge policy is manual only,
@@ -601,61 +595,69 @@ export class TestingRunner {
     }
     if (signal.aborted) outcome = { kind: 'stopped' }
     if (this.host.ctx.disposed) return
-    await this.host.inTurn(async () => {
-      if (outcome.kind === 'stopped') {
+    await this.host
+      .inTurn(async () => {
+        if (outcome.kind === 'stopped') {
+          this.host.d.orchestrators.dispatch(projectId, {
+            type: 'full-run-stopped',
+            commit: main.commit,
+            at: stamp()
+          })
+          return
+        }
+        if (outcome.kind === 'passed') {
+          this.host.d.orchestrators.dispatch(projectId, {
+            type: 'full-run-passed',
+            flaky: outcome.flaky,
+            ...(stages.length ? { stages } : {}),
+            at: stamp()
+          })
+          for (const test of testsToSteady(
+            this.host.d.orchestrators.get(projectId),
+            outcome.flaky ?? []
+          ))
+            this.host.goals.newGoal(projectId, {
+              text: tEnglish('orchestrator.fullRun.steadyGoal', { test }),
+              source: { kind: 'steady-test', test },
+              urgent: false
+            })
+          return
+        }
+        if (outcome.kind === 'nothing-to-run') {
+          this.host.d.orchestrators.dispatch(projectId, {
+            type: 'full-run-nothing-to-run',
+            at: stamp()
+          })
+          return
+        }
+        const notRun = outcome.kind === 'not-run'
+        const failed =
+          outcome.kind === 'not-run'
+            ? [outcome.message]
+            : (outcome.failedTests ?? failedTests(outcome.output))
+        const text = fixGoalText(
+          this.host.d.orchestrators.get(projectId),
+          failed,
+          outcome.kind === 'failed' && (outcome.failedTests || hasNamedFailures(outcome.output))
+            ? outcome.output
+            : null
+        )
         this.host.d.orchestrators.dispatch(projectId, {
-          type: 'full-run-stopped',
-          commit: main.commit,
-          at: stamp()
-        })
-        return
-      }
-      if (outcome.kind === 'passed') {
-        this.host.d.orchestrators.dispatch(projectId, {
-          type: 'full-run-passed',
-          flaky: outcome.flaky,
+          type: 'full-run-failed',
+          failed,
+          ...(notRun ? { notRun: true as const } : {}),
           ...(stages.length ? { stages } : {}),
           at: stamp()
         })
-        for (const test of testsToSteady(this.host.d.orchestrators.get(projectId), outcome.flaky ?? []))
-          this.host.goals.newGoal(projectId, {
-            text: tEnglish('orchestrator.fullRun.steadyGoal', { test }),
-            source: { kind: 'steady-test', test },
-            urgent: false
-          })
-        return
-      }
-      if (outcome.kind === 'nothing-to-run') {
-        this.host.d.orchestrators.dispatch(projectId, { type: 'full-run-nothing-to-run', at: stamp() })
-        return
-      }
-      const notRun = outcome.kind === 'not-run'
-      const failed =
-        outcome.kind === 'not-run'
-          ? [outcome.message]
-          : (outcome.failedTests ?? failedTests(outcome.output))
-      const text = fixGoalText(
-        this.host.d.orchestrators.get(projectId),
-        failed,
-        outcome.kind === 'failed' && (outcome.failedTests || hasNamedFailures(outcome.output))
-          ? outcome.output
-          : null
-      )
-      this.host.d.orchestrators.dispatch(projectId, {
-        type: 'full-run-failed',
-        failed,
-        ...(notRun ? { notRun: true as const } : {}),
-        ...(stages.length ? { stages } : {}),
-        at: stamp()
+        if (openFixGoal(this.host.d.orchestrators.get(projectId))) return
+        const failure = outcome.kind === 'failed' ? fullRunFailure(outcome) : undefined
+        this.host.goals.newGoal(projectId, {
+          text,
+          source: { kind: 'full-run', ...(failure ? { failure } : {}) },
+          urgent: true
+        })
       })
-      if (openFixGoal(this.host.d.orchestrators.get(projectId))) return
-      const failure = outcome.kind === 'failed' ? fullRunFailure(outcome) : undefined
-      this.host.goals.newGoal(projectId, {
-        text,
-        source: { kind: 'full-run', ...(failure ? { failure } : {}) },
-        urgent: true
-      })
-    }).catch((error: unknown) => this.host.d.report(messageOf(error)))
+      .catch((error: unknown) => this.host.d.report(messageOf(error)))
     void this.host.slotFreed(projectId)
   }
 }
