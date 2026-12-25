@@ -1283,6 +1283,11 @@ export const en = {
       'Commit on your branch and stop once the work is done and verified. Do not push, open a pull request or merge; the human integrates.',
     localFolder:
       'Commit on your branch and stop once the work is done and verified. Do not push, open a pull request or merge; Moly brings the work into the local folder.',
+    compared:
+      'Commit all of your work on your branch and stop once it is done and verified. Do not push, open a pull request or merge; the human decides whether Moly merges it.',
+    kept: 'The author compared your work with that of other agents and kept yours. Commit what is not committed yet. You may now go beyond your branch, as follows.',
+    comparedReport:
+      'End your last message with two short sections in plain words, for someone who does not read code. Under the heading "## What changed", list what a person using the project will notice. Under the heading "## Left open", list what is missing, untested or unsure, or write "Nothing".',
     worktree: 'You work in a git worktree on the branch {branch}.',
     manual: 'Commit on your branch. Never push to or merge into {branch}; the human integrates.',
     pr: 'When the work is done and verified, push your branch and open a pull request with gh pr create. Never merge it and never push to {branch}.',
@@ -1398,6 +1403,231 @@ export const en = {
         'Your branch clashes with newer changes on {target} in the local folder, in {files}. Merge {target} into your branch, resolve the conflicts, run the tests that cover the files you touched, commit, and stop.'
     }
   },
+  compare: {
+    title: 'Compare',
+    taskTitle: '{title} · {agent}',
+    held: 'This work is still being compared. Pick a result or reject them all first.',
+    discarding: 'This worktree is being deleted',
+    remoteChanged:
+      'This project’s remote was added or removed since the agents started, so a pick now does something else. Pick again to see what.',
+    notCompared: '{agent} is not part of this comparison.',
+    notReady: '{agent} has no result to use yet.',
+    nothingToMerge:
+      '{agent} committed nothing that your local folder does not have, so there is nothing to merge.',
+    nothingToKeep: '{agent} changed nothing, so there is nothing to keep.',
+    decided: 'You have already decided this comparison.',
+    undecided: 'Pick a result or reject them all first.',
+    discardFailed: 'Could not delete the worktree of {agent}: {message}',
+    cutOff: 'Moly quit before it could start this agent.',
+    overLimit:
+      'Your limit is {limit} accounts for a comparison. Leave an agent out, or raise it in Settings › Compare agents.',
+    needsPreset:
+      'Your settings ask for a review preset. Pick one, or change that in Settings › Compare agents.',
+    noPresets:
+      'Your settings ask for a review preset, and there are none yet. Create one in the Skill Manager, or change that in Settings › Compare agents.',
+    start: {
+      agents: 'Compare agents',
+      about:
+        'Give 2 or 3 agents the same work, each in its own worktree. Moly runs the project’s tests on each result, and you pick the one to keep.',
+      text: 'What to build',
+      textPlaceholder: 'Describe the work. Every agent gets the same words.',
+      choose: 'Agents (2 or 3)',
+      pickMore: 'Pick at least 2 agents to compare.',
+      accounts: 'Accounts',
+      accountOf: 'Account for {agent}',
+      createsBranches: {
+        one: 'Creates {count} branch from',
+        many: 'Creates {count} branches from'
+      },
+      uses: {
+        one: 'Uses {count} account of your limit of {limit}',
+        many: 'Uses {count} accounts of your limit of {limit}'
+      },
+      submit: { one: 'Start {count} agent', many: 'Start {count} agents' }
+    },
+    settings: {
+      title: 'Compare agents',
+      lead: 'Give 2 or 3 agents the same work and keep one result. This is how a new comparison starts.',
+      agents: 'Agents to compare',
+      agentsLine: 'A new comparison starts with these. Pick 2 or 3.',
+      noAccount: '{agent} has no account, so a comparison starts without it.',
+      checks: 'Checks',
+      preset: 'Review preset',
+      presetLine: 'A new comparison starts with it. Edit presets in the Skill Manager.',
+      presetGone: 'The preset chosen here no longer exists. Pick another.',
+      editPresets: 'Edit in Skill Manager',
+      needsPreset: 'Always use a review preset',
+      needsPresetLine:
+        'A comparison starts only with a review preset, so each result shows what the checks found.',
+      noPresets: 'There are no review presets yet. Create one in the Skill Manager first.',
+      usage: 'Usage',
+      maxAccounts: 'Accounts it may use',
+      maxAccountsLine:
+        'Each agent runs on an account of its own. When switching to another account would take a comparison over this number, the agent waits for its limit to reset.',
+      accounts: 'Your accounts now',
+      noAccounts: 'No accounts yet. Add them in Settings › Accounts.'
+    },
+    comparing: { one: 'Comparing {count} agent', many: 'Comparing {count} agents' },
+    ready: {
+      one: '{count} result is ready to compare',
+      many: '{count} results are ready to compare'
+    },
+    noneReady: 'No agent finished with a result to use',
+    unfinished: 'Your decision is still being carried out',
+    results: 'Compare results',
+    open: 'Open comparison',
+    menu: 'Actions for the comparison {title}',
+    remove: 'Remove from the list',
+    state: {
+      starting: 'Starting',
+      running: 'Working',
+      waiting: 'Waiting for you',
+      paused: 'Paused',
+      finished: 'Finished',
+      stopped: 'Stopped',
+      failed: 'Failed',
+      removed: 'Deleted',
+      merged: 'Merged',
+      undone: 'Merge undone',
+      kept: 'Kept',
+      discarded: 'Discarded'
+    },
+    page: {
+      intro:
+        'The agents do the same work, each in its own worktree. Read what each one did, then pick the one to keep.',
+      rejectAll: 'Reject all',
+      workedFor: 'worked for {time}',
+      account: 'on {account}',
+      report: 'What {agent} says it did',
+      noReport: '{agent} left no final message.',
+      notDone: '{agent} has not finished yet.',
+      whyFailed: 'Why it stopped',
+      notStarted: 'Moly could not start this agent',
+      openChat: 'Open chat',
+      tryIt: 'Try it',
+      use: 'Use this one',
+      stillWorking: 'You can use this result once {agent} has worked on it and stopped.',
+      deletedNote: 'The worktree, its branch and its chats are deleted.',
+      kept: 'Merged into your local folder.',
+      undoneNote: 'The merge was undone. The worktree and its branch are still here.',
+      goesOn: 'Goes on as an ordinary worktree.',
+      undo: 'Undo this merge'
+    },
+    result: {
+      suggested: 'Suggested',
+      why: {
+        only: '{agent} is the only one with committed work that passed a check and failed none. The choice is yours.',
+        checks: '{agent} passed the most checks. The choice is yours.',
+        remarks:
+          '{agent} passed as many checks as any other and left the fewest review remarks. The choice is yours.'
+      },
+      changed: 'What changed',
+      open: 'Left open',
+      saidBy: 'in {agent}’s words',
+      openUnsaid: '{agent} did not say what it left open.',
+      files: { one: '{count} file changed', many: '{count} files changed' },
+      noFiles: 'No commit changes a file.',
+      moreFiles: { one: 'Show {count} more file', many: 'Show {count} more files' },
+      unlisted: { one: 'and {count} more file', many: 'and {count} more files' },
+      binary: 'not text',
+      uncommitted: {
+        one: '{count} file is not saved in git yet.',
+        many: '{count} files are not saved in git yet.'
+      },
+      checks: 'Checks',
+      noReview: 'No review check ran.',
+      review: 'Review',
+      step: {
+        passed: 'Passed',
+        'self-check': 'Checked its own work',
+        skipped: 'Skipped',
+        waiting: 'Not done yet'
+      },
+      stuck: 'Stopped before it was done',
+      remarks: 'Review remarks',
+      fixed: { one: '{count} fixed', many: '{count} fixed' },
+      left: { one: '{count} left', many: '{count} left' },
+      tests: 'Tests',
+      testsPassed: { one: '{count} passed', many: '{count} passed' },
+      testsFailed: '{failed} of {total} failed',
+      testsAllPassed: 'Passed',
+      testsBroken: 'Failed',
+      testsNext: 'Not run yet',
+      runTests: 'Run the tests again',
+      noTests: {
+        uncommitted: 'No tests ran: the work is not all in commits.',
+        noCommand: 'No tests ran: the project has no test command.',
+        dependencies: 'No tests ran: the project’s packages are not installed.',
+        timedOut: 'The tests did not end in time.',
+        notStarted: 'The tests could not be started.',
+        unknown: 'No tests ran.'
+      },
+      verdict: {
+        passed: { one: '{count} check passed', many: '{count} checks passed' },
+        failed: { one: '{count} check failed', many: '{count} checks failed' },
+        left: { one: '{count} remark left', many: '{count} remarks left' },
+        waiting: 'Checks not done yet'
+      }
+    },
+    refused: {
+      title: 'The work of {agent} was not merged, and nothing was deleted.',
+      clash:
+        'Your folder changed in the same places as the work of {agent}, so git cannot combine them. Pick another result, or ask {agent} in its chat to fix the clash.',
+      inFolder: 'Your local folder already has the work of {agent}.',
+      retry: 'Try again'
+    },
+    banner: {
+      merging: 'Merging the result of {agent}…',
+      discarding: 'Deleting the worktrees you did not keep…',
+      finish: 'Finish deleting',
+      merged: 'The result of {agent} is merged into your local folder.',
+      mergedNote:
+        'The other worktrees, their branches and their chats are deleted. What each agent reported is kept here.',
+      asking: 'Asking {agent} to go on with its branch…',
+      kept: 'You kept the result of {agent}.',
+      undone: 'The merge of {agent} was undone.',
+      undoneNote:
+        'Your local folder is back as it was before. The worktree of {agent} is still here; the deleted results do not come back.',
+      rejected: 'You rejected every result. Nothing was merged.',
+      rejectedNote:
+        'All of the worktrees, their branches and their chats are deleted. What each agent reported is kept here.'
+    },
+    pick: {
+      title: 'Merge the result of {agent}?',
+      merge: 'Moly merges the branch {branch} into your local folder.',
+      deletes:
+        'Then it deletes the worktree, branch and chats of every other agent ({agents}), uncommitted files included. They do not come back, not even when you undo the merge.',
+      stops: 'Agents that are still working are stopped.',
+      refused: 'If the merge is refused, nothing is deleted.',
+      confirm: 'Merge the result of {agent}',
+      busy: 'Merging…'
+    },
+    keep: {
+      title: 'Keep the result of {agent}?',
+      manual: 'Moly keeps the branch {branch}. Nothing is pushed or merged; that is up to you.',
+      pr: 'Moly keeps the branch {branch} and asks {agent} to push it and open a pull request.',
+      'pr-auto':
+        'Moly keeps the branch {branch} and asks {agent} to push it, open a pull request and merge it once its checks pass.',
+      direct:
+        'Moly keeps the branch {branch} and asks {agent} to merge it into the project’s main branch and push that.',
+      deletes:
+        'Moly deletes the worktree, branch and chats of every other agent ({agents}), uncommitted files included. They do not come back.',
+      confirm: 'Keep the result of {agent}',
+      busy: 'Keeping…'
+    },
+    reject: {
+      title: 'Reject every result?',
+      body: 'Nothing is merged. Moly deletes every worktree, branch and chat of this comparison, uncommitted files included. This cannot be undone.',
+      confirm: 'Reject all',
+      busy: 'Deleting…'
+    },
+    undo: {
+      title: 'Undo the merge of {agent}?',
+      body: 'Moly puts your local folder back as it was before the merge. The worktree of {agent} stays. The results you did not keep were deleted and do not come back.',
+      confirm: 'Undo this merge',
+      busy: 'Undoing…'
+    }
+  },
   limitPause: {
     exhausted: 'Usage limit reached.',
     signIn: '{label} needs to sign in again (Accounts).',
@@ -1490,7 +1720,9 @@ export const en = {
       allExhausted: 'Not switched: every other {agent} account is at its limit too.',
       frozen: 'Not switched: a {agent} account with room left is frozen.',
       needSignIn: 'Not switched: a {agent} account with room left needs signing in (Accounts).',
-      failedRecently: 'Not switched: switching to another {agent} account failed.'
+      failedRecently: 'Not switched: switching to another {agent} account failed.',
+      compareLimit:
+        'Not switched: the comparison already uses as many accounts as you allow (Settings › Compare agents).'
     }
   },
   history: {
@@ -2771,6 +3003,7 @@ export const en = {
       },
       reason: {
         openSession: 'an open session',
+        comparing: 'still being compared',
         recent: 'newer than {days} days',
         noPrPolicy: 'no pull request policy',
         noGithub: 'GitHub unavailable',
@@ -5925,6 +6158,7 @@ export const en = {
       project: 'Unknown project {id}',
       space: 'Unknown space {id}',
       task: 'Unknown worktree {id}',
+      comparison: 'Unknown comparison {id}',
       session: 'Unknown session {id}',
       prompt: 'Unknown prompt {id}',
       account: 'Unknown account {id}',

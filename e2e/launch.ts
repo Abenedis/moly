@@ -195,7 +195,7 @@ export async function quitCopy(app: ElectronApplication, dir: string): Promise<v
 // shutdown, so a CLI it started, such as the sign-in check, may still be writing into the folder's
 // home. On Windows Playwright does not start the copy as a group leader, so there it still
 // waits for app.close().
-async function quitLastCopy(
+export async function quitLastCopy(
   app: ElectronApplication,
   pid: number | undefined,
   userData: string

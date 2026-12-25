@@ -10,13 +10,15 @@ import { t, tEnglish } from '../../renderer/src/strings/t'
 import { dropBranchConfig } from '../finish/cleanup'
 import { defaultBranchOf } from '../finish/merge-policy'
 import { messageOf } from '../../shared/errors'
-import { branchTip, exitedWith, git, gitFailureReason, gitOutputOf } from '../git'
+import { branchTip, exitedWith, findRepoRoot, git, gitFailureReason, gitOutputOf } from '../git'
 import { porcelainPaths } from '../../shared/git-paths'
 import type { AcceptFacts } from './flow'
 import { splitLines } from '../../shared/lines'
 import { dayOf } from '../../shared/day'
 import { removeFolder } from '../busy-file'
-import { hasCode } from '../errno'
+import { atPath, hasCode } from '../errno'
+import { isSamePath, realPathOf } from '../path-check'
+import { paths } from '../paths'
 import { removeWorktreeFolder } from './project-setup'
 import type { TaskLock } from '../agents/session-manager'
 
@@ -979,12 +981,32 @@ export async function discardWorktreeAndBranch(
   task: Pick<Task, 'branch' | 'worktreePath'>,
   env: NodeJS.ProcessEnv
 ): Promise<void> {
-  if (existsSync(task.worktreePath))
-    await removeWorktreeFolder(repoPath, task.worktreePath, ['--force'], env)
+  if (existsSync(task.worktreePath)) await discardFolder(repoPath, task.worktreePath, env)
   await git(repoPath, ['worktree', 'prune'], env)
   const tip = await branchTip(repoPath, task.branch, env)
   if (tip) await git(repoPath, ['update-ref', '-d', `refs/heads/${task.branch}`, tip], env)
   await dropBranchConfig(repoPath, task.branch, env)
+}
+
+// Git forgets a worktree even when it could not delete the whole folder, and refuses what is left on
+// every later try. That goes without git, but only where Moly makes worktrees
+// (<root>/<space>/<project>/<name>) and no repository is checked out, so a wrong path never takes
+// another folder with it.
+async function discardFolder(
+  repoPath: string,
+  worktreePath: string,
+  env: NodeJS.ProcessEnv
+): Promise<void> {
+  try {
+    await removeWorktreeFolder(repoPath, worktreePath, ['--force'], env)
+  } catch (error) {
+    const path = await realPathOf(worktreePath)
+    const root = await realPathOf(paths.worktreeRoot())
+    if (path === null || root === null || !isSamePath(resolve(path, '../../..'), root)) throw error
+    const checkout = await findRepoRoot(path, env)
+    if (checkout !== null && isSamePath(checkout, path)) throw error
+    await atPath(path, removeFolder(path))
+  }
 }
 
 // A finished task loses its worktree, branch and sessions; a failure is said in failed's words.

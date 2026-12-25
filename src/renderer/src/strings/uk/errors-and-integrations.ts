@@ -341,6 +341,7 @@ export const errorsAndIntegrations: Pick<Translation<'uk'>, KeysOf<'errors-and-i
       },
       reason: {
         openSession: 'відкрита сесія',
+        comparing: 'ще порівнюється',
         recent: 'молодше {days} днів',
         noPrPolicy: 'немає правила для pull request',
         noGithub: 'GitHub недоступний',
@@ -1045,6 +1046,7 @@ export const errorsAndIntegrations: Pick<Translation<'uk'>, KeysOf<'errors-and-i
       project: 'Невідомий проєкт {id}',
       space: 'Невідомий простір {id}',
       task: 'Невідомий worktree {id}',
+      comparison: 'Невідоме порівняння {id}',
       session: 'Невідома сесія {id}',
       prompt: 'Невідомий промпт {id}',
       account: 'Невідомий акаунт {id}',

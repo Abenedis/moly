@@ -316,6 +316,7 @@ export const errorsAndIntegrations: Pick<Translation<'es'>, KeysOf<'errors-and-i
       },
       reason: {
         openSession: 'una sesión abierta',
+        comparing: 'aún se está comparando',
         recent: 'menos de {days} días',
         noPrPolicy: 'sin política de pull requests',
         noGithub: 'GitHub no disponible',
@@ -1021,6 +1022,7 @@ export const errorsAndIntegrations: Pick<Translation<'es'>, KeysOf<'errors-and-i
       project: 'Proyecto {id} desconocido',
       space: 'Espacio {id} desconocido',
       task: 'Worktree {id} desconocido',
+      comparison: 'Comparación {id} desconocida',
       session: 'Sesión {id} desconocida',
       prompt: 'Prompt {id} desconocido',
       account: 'Cuenta {id} desconocida',

@@ -12,6 +12,7 @@ import { StateStore } from '../../src/main/store'
 import { projectGitEnv } from '../../src/main/git-env'
 import { ControlledAgent } from '../fixtures/controlled-agent'
 import { crlfGitEnv, fixtureGitEnv, runGit } from '../fixtures/git'
+import { comparisonFor, memberFor } from '../fixtures/comparison'
 import { sessionOf, taskOf } from '../fixtures/session'
 import { fakeCommand, STUB_BIN } from '../fixtures/fake-cli'
 import { pathOf } from '../fixtures/platform'
@@ -124,6 +125,15 @@ it('removes a merged clean worktree, matching ref and task with the space GitHub
   expect(await readFile(join(root, 'gh.log'), 'utf8')).toContain(
     `${worktree}\t${join(root, 'space-gh')}\tpr view topic --json state,headRefOid,url`
   )
+})
+it('keeps a merged worktree whose work is still being compared', async () => {
+  store.update((state) => {
+    state.comparisons = [
+      comparisonFor([memberFor('claude', { taskId: 'task' }), memberFor('codex', { taskId: null })])
+    ]
+  })
+  expect(await clean()).toEqual({ removed: false, reason: t('compare.held') })
+  await intact()
 })
 it("removes the branch's upstream settings along with the branch", async () => {
   await runGit(env, repo, 'config', 'branch.topic.remote', 'origin')

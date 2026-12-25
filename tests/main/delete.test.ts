@@ -51,7 +51,8 @@ const deps = (): Parameters<typeof deleteTarget>[0] => ({
   sessions,
   gitEnv: async () => env,
   platform,
-  secrets: new ProjectSecrets({ store, refreshIdentities: () => {} })
+  secrets: new ProjectSecrets({ store, refreshIdentities: () => {} }),
+  tests: { keepOutOf: (_taskIds, work) => work() }
 })
 const remove = (target: DeletionTarget): Promise<void> => deleteTarget(deps(), target)
 const branchRef = async (branch: string): Promise<string> =>

@@ -122,6 +122,15 @@ import {
   undoLocalMerge,
   type LocalMergeDeps
 } from './finish/local-merge'
+import {
+  finishComparison,
+  pickComparison,
+  rejectComparison,
+  removeComparison
+} from './compare/decide'
+import type { CompareDeps } from './compare/deps'
+import { refreshComparison } from './compare/results'
+import { startComparison } from './compare/start'
 import { readFullRunSteps } from './orchestrator/full-run'
 import { readSetupCommand } from './orchestrator/project-setup'
 import { readIsMolyLabSource } from './orchestrator/molylab-source'
@@ -239,6 +248,7 @@ export interface IpcDeps {
   shellEnv: () => Promise<NodeJS.ProcessEnv>
   gitEnv: (projectId: string) => Promise<NodeJS.ProcessEnv>
   localMerge: LocalMergeDeps
+  compare: CompareDeps
   // Moves a deleted pack's item where Put back finds it; returns where it went.
   trashPackItem: (path: string) => Promise<string>
   diagnostics: { save: () => Promise<string>; show: (path: string) => void }
@@ -308,6 +318,7 @@ function molyHandlers({
   shellEnv,
   gitEnv,
   localMerge,
+  compare,
   theme,
   trashPackItem,
   window,
@@ -814,6 +825,12 @@ function molyHandlers({
     showStorageFolder: (key) => storage.show(key),
     freeStorage: (requests) => cleaner.free(requests),
     createTask: (input) => manager.createTask(input, startOptions(store.get(), limits, input)),
+    startComparison: (input) => startComparison(compare, input),
+    pickComparison: (comparisonId, agent) => pickComparison(compare, comparisonId, agent),
+    rejectComparison: (comparisonId) => rejectComparison(compare, comparisonId),
+    finishComparison: (comparisonId) => finishComparison(compare, comparisonId),
+    refreshComparison: (comparisonId) => refreshComparison(compare, comparisonId),
+    removeComparison: (comparisonId) => removeComparison(compare, comparisonId),
     adoptTask: (input) => manager.adoptTask(input, startOptions(store.get(), limits, input)),
     getTaskBase: (projectId) => manager.getTaskBase(projectId),
     listTaskSources: (projectId) => manager.listTaskSources(projectId),
@@ -925,7 +942,17 @@ function molyHandlers({
     deletionPreview: (target) =>
       deletionPreview({ store, sessions: manager, gitEnv, platform }, target),
     deleteTarget: (target) =>
-      deleteTarget({ store, sessions: manager, gitEnv, platform, secrets: projectSecrets }, target),
+      deleteTarget(
+        {
+          store,
+          sessions: manager,
+          gitEnv,
+          platform,
+          secrets: projectSecrets,
+          tests: compare.tests
+        },
+        target
+      ),
     createSession: ({ taskId, agent, accountId }) => {
       const task = byId(store.get().tasks, taskId, 'task')
       return manager.createSession(
@@ -1009,6 +1036,8 @@ function molyHandlers({
       // Room under a higher ceiling may be what queued tasks of any project wait for.
       if (patch.tasksOnThisMac !== undefined)
         void orchestratorWork.checkSources(state.projects.map(({ id }) => id))
+      // A compared agent may wait for a higher account limit.
+      if (patch.compare?.maxAccounts !== undefined) limitPause.recheck()
       return state
     },
     updateSpace: async (spaceId, { permissionPolicy, ...patch }) => {

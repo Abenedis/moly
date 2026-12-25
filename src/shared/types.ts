@@ -41,6 +41,7 @@ import type {
 } from './orchestrator/state'
 import type { BatchInput, PickerMode, PinsState } from './frontend-mode'
 import type { AgentTurn, RestorePoint, RestorePreview } from './checkpoint'
+import type { Comparison, ComparisonInput, PickResult } from './comparison'
 import type { EditState, Inspector, StyleEdit } from './direct-edit'
 import type { DeviceId } from './preview-device'
 import type { MachineHold, MachineStatus } from './core-budget'
@@ -53,6 +54,7 @@ export type SettingsView =
   | 'accounts'
   | 'apps'
   | 'agents'
+  | 'compare'
   | 'mcp'
   | 'notifications'
   | 'shortcuts'
@@ -1053,6 +1055,16 @@ export interface SkillRequest {
   markdown: string
 }
 
+// How a comparison of agents starts, and what it may spend.
+export interface CompareSettings {
+  agents: AgentKind[]
+  needsPreset: boolean
+  // The review preset it starts with; null: none.
+  skillFlowId: string | null
+  // The most accounts one comparison may use.
+  maxAccounts: 2 | 3
+}
+
 export interface Settings {
   offerClipboardScreenshots: boolean
   startWindowForNewAccounts: boolean
@@ -1087,6 +1099,7 @@ export interface Settings {
   mergePolicy: MergePolicy
   // The skill flow every new session gets a copy of unless its start chooses another.
   newSessionSkillFlowId: string | null
+  compare: CompareSettings
   keepAgentsUpdated: boolean
 }
 
@@ -1095,8 +1108,9 @@ export type GeneralSetting = Exclude<
   'spaceId' | 'boardSelected' | 'openedSessions' | 'windowStartMigrated' | 'tasksOnThisMacMigrated'
 >
 export type SettingsPatch = Partial<
-  Omit<Pick<Settings, GeneralSetting>, 'switching' | 'notifications'>
+  Omit<Pick<Settings, GeneralSetting>, 'switching' | 'notifications' | 'compare'>
 > & {
+  compare?: Partial<CompareSettings>
   switching?: Partial<SwitchSettings>
   notifications?: Partial<Settings['notifications']>
 }
@@ -1273,6 +1287,7 @@ export interface AppState {
   spaces: Space[]
   projects: Project[]
   tasks: Task[]
+  comparisons: Comparison[]
   sessions: Session[]
   pendingPrompts: PendingPrompt[]
   linearAccounts: LinearAccount[]
@@ -1923,6 +1938,18 @@ export interface MolyApi {
   showStorageFolder(key: StorageKey): Promise<void>
   freeStorage(requests: FreeRequest[]): Promise<void>
   createTask(input: NewTaskInput): Promise<{ task: Task; session: Session }>
+  // Makes one worktree per agent and sends each the text; gives the comparison's id.
+  startComparison(input: ComparisonInput): Promise<string>
+  // Merges the agent's work, or keeps its branch in a project with a remote, then deletes the other
+  // worktrees. Refused, nothing changes and the bar says why.
+  pickComparison(comparisonId: string, agent: AgentKind): Promise<PickResult>
+  rejectComparison(comparisonId: string): Promise<void>
+  // Goes on with a deletion that failed partway.
+  finishComparison(comparisonId: string): Promise<void>
+  // Reads what each result changes again and runs the tests still to run on them.
+  refreshComparison(comparisonId: string): Promise<void>
+  // Takes a decided comparison off the lists.
+  removeComparison(comparisonId: string): Promise<void>
   createSession(input: {
     accountId?: string
     taskId: string

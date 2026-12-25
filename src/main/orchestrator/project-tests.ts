@@ -61,6 +61,8 @@ export function runProjectTests(
     onLine?: (line: string) => void
     // Task checks and full runs use below-normal process priority.
     lowPriority?: boolean
+    // Ends only once the run's tree is stopped, for a caller that then deletes the folder it runs in.
+    untilStopped?: boolean
   },
   deps: ProjectTestsDeps = defaults
 ): Promise<TestRun> {
@@ -103,10 +105,11 @@ export function runProjectTests(
       child.off('error', onError).off('close', onClose)
       child.stdout.off('data', onStdout).destroy()
       child.stderr.off('data', onStderr).destroy()
-      finish()
-      void deps
+      const stopped = deps
         .stop(child)
         .catch((error: unknown) => console.error("Stopping the project's tests failed", error))
+      if (o.untilStopped) void stopped.then(finish)
+      else finish()
     }
     const onError = (error: Error): void => settle(() => reject(error))
     const onClose = (code: number | null): void => {

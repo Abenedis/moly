@@ -73,6 +73,10 @@ export function bestAccount(
   )
 }
 
+export function accountName(state: AppState, accountId: string | null): string {
+  return state.aiAccounts.find(({ id }) => id === accountId)?.label ?? t('accounts.defaultLogin')
+}
+
 export type AccountOption = Pick<AiAccount, 'id' | 'vendor' | 'label'>
 
 export function startAccounts(

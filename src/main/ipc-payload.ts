@@ -101,6 +101,13 @@ import {
   type PackRef,
   type TargetScope
 } from '../shared/types'
+import {
+  MAX_COMPARED,
+  MIN_COMPARED,
+  type ComparedAgent,
+  type ComparisonInput
+} from '../shared/comparison'
+import { ACCOUNT_LIMITS, validDefaultAgents } from '../shared/comparison-limit'
 import { JIRA_KEY } from '../shared/jira'
 import type { OrchestratorLimits } from '../shared/orchestrator/state'
 import { FAST_MODE_CHOICES, WORK_SOURCES } from '../shared/orchestrator/state'
@@ -494,6 +501,25 @@ const SETTINGS: { [K in GeneralSetting]: Check<Exclude<SettingsPatch[K], undefin
   language: oneOf(APP_LANGUAGE_SETTINGS),
   mergePolicy: oneOf(MERGE_POLICIES),
   newSessionSkillFlowId: nullableId,
+  compare: (value, name) => {
+    const fields = exactRecord(value, name, ['agents', 'needsPreset', 'skillFlowId', 'maxAccounts'])
+    const patch: Partial<Settings['compare']> = {}
+    if ('agents' in fields) {
+      const { agents } = fields
+      if (!Array.isArray(agents) || !validDefaultAgents(agents)) return invalid(`${name}.agents`)
+      patch.agents = agents.map((value, index) => agent(value, `${name}.agents.${index}`))
+    }
+    if ('needsPreset' in fields)
+      patch.needsPreset = flag(fields['needsPreset'], `${name}.needsPreset`)
+    if ('skillFlowId' in fields)
+      patch.skillFlowId = nullableId(fields['skillFlowId'], `${name}.skillFlowId`)
+    if ('maxAccounts' in fields) {
+      const maxAccounts = ACCOUNT_LIMITS.find((limit) => limit === fields['maxAccounts'])
+      if (maxAccounts === undefined) return invalid(`${name}.maxAccounts`)
+      patch.maxAccounts = maxAccounts
+    }
+    return patch
+  },
   keepAgentsUpdated: flag,
   strictHomeLinks: (value, name) => {
     const links = nonEmptyTexts(value, name)
@@ -666,6 +692,31 @@ const newTask: Check<NewTaskInput> = (value, name) => {
     title: text(input['title'], `${name}.title`),
     accountId: optional(id)(input.accountId, `${name}.accountId`),
     agent: agent(input['agent'], `${name}.agent`)
+  }
+}
+
+const comparedAgents: Check<ComparedAgent[]> = (value, name) => {
+  if (!Array.isArray(value) || value.length < MIN_COMPARED || value.length > MAX_COMPARED)
+    return invalid(name)
+  const agents = value.map((item, index) => {
+    const path = `${name}.${index}`
+    const fields = exactRecord(item, path, ['agent', 'accountId'])
+    return {
+      agent: agent(fields.agent, `${path}.agent`),
+      accountId: id(fields.accountId, `${path}.accountId`)
+    }
+  })
+  return new Set(agents.map(({ agent }) => agent)).size === agents.length ? agents : invalid(name)
+}
+
+const comparison: Check<ComparisonInput> = (value, name) => {
+  const input = exactRecord(value, name, ['projectId', 'title', 'text', 'skillFlowId', 'agents'])
+  return {
+    projectId: id(input.projectId, `${name}.projectId`),
+    title: text(input.title, `${name}.title`),
+    text: nonBlankText(input.text, `${name}.text`),
+    skillFlowId: nullableId(input.skillFlowId, `${name}.skillFlowId`),
+    agents: comparedAgents(input.agents, `${name}.agents`)
   }
 }
 
@@ -1293,6 +1344,15 @@ const PAYLOADS: { [M in MolyMethod]: Params<Parameters<MolyApi[M]>> } = {
   showStorageFolder: [['key', oneOf(STORAGE_KEYS)]],
   freeStorage: [['requests', freeRequests]],
   createTask: [['input', newTask]],
+  startComparison: [['input', comparison]],
+  pickComparison: [
+    ['comparisonId', id],
+    ['agent', agent]
+  ],
+  rejectComparison: [['comparisonId', id]],
+  finishComparison: [['comparisonId', id]],
+  refreshComparison: [['comparisonId', id]],
+  removeComparison: [['comparisonId', id]],
   adoptTask: [['input', adoptTask]],
   getTaskBase: [['projectId', id]],
   listTaskSources: [['projectId', id]],

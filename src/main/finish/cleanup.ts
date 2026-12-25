@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import { z } from 'zod'
 import type { Task } from '../../shared/types'
+import { held } from '../../shared/comparison'
 import { messageOf } from '../../shared/errors'
 import { taskSessions } from '../../shared/sessions'
 import { t } from '../../renderer/src/strings/t'
@@ -68,6 +69,7 @@ export async function cleanupTask(
       await d.sessions.removeTask(taskId)
       return { removed: true }
     }
+    if (held(d.store.get(), taskId)) return { removed: false, reason: t('compare.held') }
     const policy = effectiveMergePolicy(d.store.get(), taskId)
     if (policy !== 'pr' && policy !== 'pr-auto')
       return { removed: false, reason: t('cleanup.needsPrPolicy') }

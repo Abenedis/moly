@@ -27,6 +27,7 @@ import { EMPTY_IDENTITY } from '../../src/shared/types'
 import { t } from '../../src/renderer/src/strings/t'
 import { connect } from '../../src/main/outside-apps/connections'
 import type { AppState, Schedule, SessionGoal, SessionWork, Settings } from '../../src/shared/types'
+import { DEFAULT_COMPARE_SETTINGS } from '../../src/shared/comparison-limit'
 import { sessionOf, taskOf } from '../fixtures/session'
 
 describe('defaultState', () => {
@@ -1067,7 +1068,12 @@ describe('StateStore', () => {
     ['session', 'hasRunTurn', 'false'],
     ['settings', 'switching', 'yes'],
     ['settings', 'mergePolicy', 'unsafe'],
-    ['settings', 'newSessionSkillFlowId', 7]
+    ['settings', 'newSessionSkillFlowId', 7],
+    ['settings', 'compare', { ...DEFAULT_COMPARE_SETTINGS, agents: ['claude'] }],
+    ['settings', 'compare', { ...DEFAULT_COMPARE_SETTINGS, agents: ['claude', 'gemini'] }],
+    ['settings', 'compare', { ...DEFAULT_COMPARE_SETTINGS, needsPreset: 'no' }],
+    ['settings', 'compare', { ...DEFAULT_COMPARE_SETTINGS, skillFlowId: 7 }],
+    ['settings', 'compare', { ...DEFAULT_COMPARE_SETTINGS, maxAccounts: 9 }]
   ])('refuses malformed M3a %s.%s', (kind, key, value) => {
     const state = defaultState()
     state.sessions.push(sessionOf('session'))
@@ -1077,6 +1083,16 @@ describe('StateStore', () => {
     mkdirSync(join(directory, 'data'), { recursive: true })
     writeFileSync(filePath, JSON.stringify(state))
     expectRefused(filePath)
+  })
+
+  it('starts comparisons with the preset of new sessions in a file from before their own settings', () => {
+    const state = defaultState()
+    state.settings.newSessionSkillFlowId = 'review'
+    Reflect.deleteProperty(state.settings, 'compare')
+    expect(normalizeState(state).settings.compare).toEqual({
+      ...DEFAULT_COMPARE_SETTINGS,
+      skillFlowId: 'review'
+    })
   })
 
   it('scrubs adapter error text and names the hit of a pause stored by earlier builds', () => {

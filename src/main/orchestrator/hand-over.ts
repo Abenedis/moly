@@ -1,5 +1,6 @@
 import { byId } from '../../shared/by-id'
 import { textOf } from '../../shared/content'
+import { held } from '../../shared/comparison'
 import { sessionWorking } from '../../shared/background'
 import type { Run } from '../../shared/orchestrator/builders'
 import { handOverCandidate } from '../../shared/orchestrator/hand-over'
@@ -68,6 +69,7 @@ export function runOf(session: Pick<Session, 'agent' | 'options'>): Run {
 function assertHandable(state: AppState, orchestrator: OrchestratorState, taskId: string): void {
   const task = byId(state.tasks, taskId, 'task')
   if (task.orchestratorHome) throw new Error(t('orchestrator.handOver.home'))
+  if (held(state, taskId)) throw new Error(t('compare.held'))
   if (orchestrator.tasks.some((led) => led.molyTaskId === taskId && led.step !== 'merged'))
     throw new Error(t('orchestrator.handOver.led'))
 }

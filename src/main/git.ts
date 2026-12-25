@@ -614,7 +614,8 @@ export async function previewTaskBaseRef(
   return (await folderBranch(repoPath, env)) ?? (await repoBaseRef(repoPath, env))
 }
 
-async function taskBaseRef(
+// Where a new task starts: the folder's branch, or its upstream when the folder is only behind it.
+export async function taskBaseRef(
   repoPath: string,
   env: NodeJS.ProcessEnv,
   local: boolean

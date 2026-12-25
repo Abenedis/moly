@@ -10,6 +10,7 @@ import type {
 } from '../../shared/types'
 import { settingsScope } from './settings-scope'
 import { needsAccountSignIn } from './account-health'
+import type { ComparisonInput } from '../../shared/comparison'
 import { projectOfSession } from '../../shared/sessions'
 import { previewSessionIds } from '../../shared/session-preview'
 import {
@@ -285,6 +286,8 @@ interface MolyStore {
   storageAdvice: StorageAdvice | null
   pendingFocusSessionId: string | null
   emptySpaceId: string | null
+  // The comparison page shows while no session is selected.
+  comparisonId: string | null
   boardView: BoardView
   selectedSpaceId: string | null
   revealProjectId: string | null
@@ -403,6 +406,7 @@ export const useMoly = create<MolyStore>(() => ({
   storageAdvice: null,
   pendingFocusSessionId: null,
   emptySpaceId: null,
+  comparisonId: null,
   boardView: BOARD_HOME,
   selectedSpaceId: null,
   revealProjectId: null,
@@ -968,6 +972,9 @@ export function apply(event: MolyEvent): void {
             selectedSessionId !== store.selectedSessionId
               ? selectedSessionId
               : known(store.composerFocusFor),
+          comparisonId: event.state.comparisons.some(({ id }) => id === store.comparisonId)
+            ? store.comparisonId
+            : null,
           sessionBeforeSettings: follow(store.sessionBeforeSettings),
           warned: store.warned.filter((id) => otherRunningBeside(event.state, id)),
           viewedSessions: store.viewedSessions.filter(has),
@@ -1229,6 +1236,13 @@ export function select(sessionId: string | null): void {
   openSession(sessionId)
 }
 
+// Opens the worktree's chat with its preview beside it.
+export function tryOut(sessionId: string): void {
+  select(sessionId)
+  showSkillFlowPanel(sessionId, false)
+  run(window.moly.openPreview(sessionId), sessionId)
+}
+
 export function revealConversation(sessionId: string, itemId: string, query: string): void {
   const { chatFind } = useMoly.getState()
   if (chatFind) closeChatFind(chatFind)
@@ -1322,6 +1336,7 @@ function show(sessionId: string | null): void {
     const next = {
       ...store,
       emptySpaceId: null,
+      comparisonId: null,
       selectedSessionId: sessionId,
       pendingReveal: store.pendingReveal?.sessionId === sessionId ? store.pendingReveal : null,
       selectedSpaceId:
@@ -1353,6 +1368,15 @@ export function selectSpace(spaceId: string): void {
       : null
   )
   if (useMoly.getState().selectedSessionId === null) useMoly.setState({ emptySpaceId: spaceId })
+}
+
+export function openComparison(comparisonId: string): void {
+  const { state } = useMoly.getState()
+  const comparison = state?.comparisons.find(({ id }) => id === comparisonId)
+  const project = state?.projects.find(({ id }) => id === comparison?.projectId)
+  if (!project) return
+  select(null)
+  useMoly.setState({ comparisonId, selectedSpaceId: project.spaceId })
 }
 
 export function selectTask(taskId: string): void {
@@ -1450,20 +1474,32 @@ export function closeNewTask(): void {
 export async function submitNewTask(
   input: NewTaskInput | AdoptTaskInput | TicketTaskInput
 ): Promise<void> {
+  await submitDialog(
+    () =>
+      'ticket' in input
+        ? window.moly.createTaskFromTicket(input)
+        : 'source' in input
+          ? window.moly.adoptTask(input)
+          : window.moly.createTask(input),
+    ({ session }) => selectCreated(session.id)
+  )
+}
+
+async function submitDialog<T>(make: () => Promise<T>, show: (made: T) => void): Promise<void> {
   const dialog = useMoly.getState().newTask
   const stillOpen = (): boolean => useMoly.getState().newTask === dialog
   try {
-    const { session } = await ('ticket' in input
-      ? window.moly.createTaskFromTicket(input)
-      : 'source' in input
-        ? window.moly.adoptTask(input)
-        : window.moly.createTask(input))
+    const made = await make()
     if (stillOpen()) closeNewTask()
-    selectCreated(session.id)
+    show(made)
   } catch (failure) {
     if (stillOpen()) throw failure
     useMoly.setState({ appError: errorMessage(failure) })
   }
+}
+
+export async function submitComparison(input: ComparisonInput): Promise<void> {
+  await submitDialog(() => window.moly.startComparison(input), openComparison)
 }
 
 export function dismissError(): void {
@@ -1618,9 +1654,16 @@ export function keepPicks(sessionIds: string[]): void {
 export const isBoardSelected = ({
   selectedSessionId,
   settingsView,
-  emptySpaceId
-}: Pick<MolyStore, 'selectedSessionId' | 'settingsView' | 'emptySpaceId'>): boolean =>
-  selectedSessionId === null && settingsView === null && emptySpaceId === null
+  emptySpaceId,
+  comparisonId
+}: Pick<
+  MolyStore,
+  'selectedSessionId' | 'settingsView' | 'emptySpaceId' | 'comparisonId'
+>): boolean =>
+  selectedSessionId === null &&
+  settingsView === null &&
+  emptySpaceId === null &&
+  comparisonId === null
 
 function currentLocation(store: MolyStore): SettingsLocation {
   const { settingsView, settingsSpaceId, settingsProjectId, settingsFocus } = store
@@ -1715,7 +1758,11 @@ export function backSettings(): void {
 }
 
 export function closeSettings(): void {
-  const { state, sessionBeforeSettings } = useMoly.getState()
+  const { state, sessionBeforeSettings, comparisonId } = useMoly.getState()
+  if (comparisonId) {
+    openComparison(comparisonId)
+    return
+  }
   const stillExists =
     sessionBeforeSettings && state?.sessions.some(({ id }) => id === sessionBeforeSettings)
   select(stillExists ? sessionBeforeSettings : null)

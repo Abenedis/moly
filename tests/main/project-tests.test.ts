@@ -123,7 +123,12 @@ describe('with a fake process', () => {
 
   const start = (
     deps: ProjectTestsDeps,
-    o: { lowPriority?: boolean; signal?: AbortSignal; timeoutMs?: number } = {}
+    o: {
+      lowPriority?: boolean
+      signal?: AbortSignal
+      timeoutMs?: number
+      untilStopped?: boolean
+    } = {}
   ): Promise<TestRun> =>
     runProjectTests(
       ['npm', 'test'],
@@ -132,7 +137,8 @@ describe('with a fake process', () => {
         env: { A: '1' },
         signal: o.signal ?? new AbortController().signal,
         timeoutMs: o.timeoutMs,
-        lowPriority: o.lowPriority
+        lowPriority: o.lowPriority,
+        untilStopped: o.untilStopped
       },
       deps
     )
@@ -204,4 +210,32 @@ describe('with a fake process', () => {
       vi.useRealTimers()
     }
   })
+
+  it.each(['closes', 'is aborted', 'takes too long'])(
+    'ends only once its tree is stopped, for a caller that asks, when the run %s',
+    async (end) => {
+      vi.useFakeTimers()
+      try {
+        const { child, deps } = fake('mac')
+        const tree = Promise.withResolvers<void>()
+        vi.mocked(deps.stop).mockReturnValue(tree.promise)
+        const controller = new AbortController()
+        const ended = vi.fn()
+        start(deps, { signal: controller.signal, timeoutMs: 1000, untilStopped: true }).then(
+          ended,
+          ended
+        )
+        if (end === 'closes') child.emit('close', 0)
+        if (end === 'is aborted') controller.abort(new Error('quitting'))
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(deps.stop).toHaveBeenCalledOnce()
+        expect(ended).not.toHaveBeenCalled()
+        tree.resolve()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(ended).toHaveBeenCalledOnce()
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  )
 })
