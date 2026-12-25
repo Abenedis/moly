@@ -114,16 +114,13 @@ async function withFacts(local: LocalTask): Promise<Offered> {
   return { local, facts: { ...facts, inFolder, inTheWay: await inTheWay(local) } }
 }
 
-// Of the files outside git a refusal found in the folder's way, those still there and still
-// outside git: one moved, deleted, added to git or ignored is out of the way, as git's merge
-// overwrites ignored files.
+// Ignoring a previously reported file leaves its contents in the way.
 async function inTheWay({ task, repoPath, env }: LocalTask): Promise<string[]> {
   const refused = task.localMerge?.refused
   if (refused?.kind !== 'untrackedDiffer' || refused.files.length === 0) return []
   const args = [
     'ls-files',
     '--others',
-    '--exclude-standard',
     '-z',
     '--',
     ...refused.files.map((file) => `:(literal)${file}`)
