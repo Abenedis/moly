@@ -381,10 +381,11 @@ it("drops a branch's config section when git answers in CRLF", async () => {
 it('matches a worktree listed with forward slashes against its realpath', async () => {
   const realWorktree = await realpath(worktree)
   vi.spyOn(gitModule, 'listWorktrees').mockResolvedValueOnce([
-    { worktreePath: repo, branch: 'main', prunable: false },
+    { worktreePath: repo, branch: 'main', head, prunable: false },
     {
       worktreePath: `${realWorktree.replace(/\\/g, '/')}/`,
       branch: 'topic',
+      head,
       prunable: false
     }
   ])

@@ -525,6 +525,7 @@ function OrchestratorRow({
   working: boolean
   talking: boolean
 }): React.JSX.Element {
+  const opening = useMoly((store) => store.openingOrchestrator === projectId)
   return (
     <li>
       <div className={`side-row group relative pl-6 ${talking ? 'is-selected' : ''}`}>
@@ -533,12 +534,18 @@ function OrchestratorRow({
           className={working ? 'lucide orchestrator-turning' : 'lucide'}
         />
         <span className="truncate">{t('orchestrator.title')}</span>
+        {opening && (
+          <span className="orchestrator-opening flex-none text-xs text-muted">
+            {t('orchestrator.row.opening')}
+          </span>
+        )}
         {rows.badge && <RowCount badge={rows.badge} />}
         <button
           type="button"
           className="row-open rounded-md"
           aria-label={t('orchestrator.title')}
           aria-current={talking ? 'page' : undefined}
+          aria-busy={opening}
           onClick={() => run(openOrchestrator(projectId))}
         />
       </div>

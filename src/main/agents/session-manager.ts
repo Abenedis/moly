@@ -1032,6 +1032,16 @@ export class SessionManager {
     return this.taskStarting(taskId) || this.taskWorking(taskId)
   }
 
+  // Turn-end handlers run while their session still reads running. A turn still running is not waited for.
+  async endedTurnsClosed(taskId: string): Promise<void> {
+    await Promise.all(
+      taskSessions(this.deps.store.get().sessions, taskId).map(({ id }) => {
+        const runtime = this.runtimes.get(id)
+        return runtime?.ending ? runtime.chain : undefined
+      })
+    )
+  }
+
   private taskStarting(taskId: string): boolean {
     return taskSessions(this.deps.store.get().sessions, taskId).some(
       ({ id }) => this.runtimes.get(id)?.starting

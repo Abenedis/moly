@@ -948,7 +948,7 @@ function molyHandlers({
       ),
     deletionPreview: (target) =>
       deletionPreview({ store, sessions: manager, gitEnv, platform }, target),
-    deleteTarget: (target) =>
+    deleteTarget: (target, seenFingerprint) =>
       deleteTarget(
         {
           store,
@@ -958,7 +958,8 @@ function molyHandlers({
           secrets: projectSecrets,
           tests: compare.tests
         },
-        target
+        target,
+        seenFingerprint
       ),
     createSession: ({ taskId, agent, accountId }) => {
       const task = byId(store.get().tasks, taskId, 'task')

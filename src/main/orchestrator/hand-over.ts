@@ -81,7 +81,8 @@ export function handOverEvents(
   builder: Run,
   ids: { goalId: string; taskId: string },
   at: string,
-  source?: GoalSource
+  source?: GoalSource,
+  asBuilt = false
 ): OrchestratorEvent[] {
   const planned: PlannedTask = {
     id: ids.taskId,
@@ -96,7 +97,14 @@ export function handOverEvents(
   return [
     goalEvent({ text: task.title, source }, ids.goalId, at),
     { type: 'tasks-planned', at, goalId: ids.goalId, tasks: [planned] },
-    { type: 'task-started', taskId: ids.taskId, molyTaskId: task.id, handedOver: true, at }
+    {
+      type: 'task-started',
+      taskId: ids.taskId,
+      molyTaskId: task.id,
+      handedOver: true,
+      ...(asBuilt ? { asBuilt: true } : {}),
+      at
+    }
   ]
 }
 

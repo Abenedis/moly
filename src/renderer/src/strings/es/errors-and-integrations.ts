@@ -691,6 +691,8 @@ export const errorsAndIntegrations: Pick<Translation<'es'>, KeysOf<'errors-and-i
       refused: '{task}: {reason}',
       sessionsFailed:
         'No se pudieron eliminar las sesiones de {task}, así que su worktree y su rama se conservan: {message}',
+      checkFailed:
+        'No se pudo comprobar si hay trabajo sin guardar en {task}, así que no se eliminó nada: {reason}',
       notWorktree:
         '{path} no es un worktree de {repo}, así que Moly no lo eliminó. Mueve o elimina tú la carpeta y vuelve a eliminar {task}.',
       worktreeFailed:

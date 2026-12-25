@@ -1337,6 +1337,7 @@ export const orchestrator: Pick<Translation<'uk'>, KeysOf<'orchestrator'>> = {
         many: '{count} завдань у роботі'
       },
       finished: '{count} завершено',
+      opening: 'Відкривається…',
       ledBy: 'Веде оркестратор {project}',
       checks: '{word} · {done}/{total}',
       sessions: 'Сесії {task}',

@@ -16,7 +16,7 @@ import { refreshComparison } from '../../src/main/compare/results'
 import { startComparison } from '../../src/main/compare/start'
 import { CompareTests, type CompareTestsDeps } from '../../src/main/compare/tests'
 import { comparedTurnEnded } from '../../src/main/compare/turns'
-import { deleteTarget } from '../../src/main/deletion'
+import { deleteTarget, deletionPreview } from '../../src/main/deletion'
 import { pullIdleBranches } from '../../src/main/finish/idle-pull'
 import {
   handToOrchestrator,
@@ -38,7 +38,7 @@ import {
   type ComparisonInput
 } from '../../src/shared/comparison'
 import { newOrchestrator } from '../../src/shared/orchestrator/state'
-import type { AgentKind, AppState, Task, TurnEnd } from '../../src/shared/types'
+import type { AgentKind, AppState, DeletionTarget, Task, TurnEnd } from '../../src/shared/types'
 import { t, tEnglish } from '../../src/renderer/src/strings/t'
 import { fixtureGitEnv, runGit } from '../fixtures/git'
 import { PROCESS_STATE_TIMEOUT_MS } from '../fixtures/timeouts.mts'
@@ -914,17 +914,17 @@ describe("the project's own tests", () => {
     await ready()
     await firstRunStarted()
     const { store, sessions } = d
-    await deleteTarget(
-      {
-        store,
-        sessions,
-        gitEnv: async () => env,
-        platform: 'mac',
-        secrets: { forgetProjects: vi.fn() },
-        tests: compareTests
-      },
-      { kind: 'task', id: 'claude' }
-    )
+    const deps: Parameters<typeof deleteTarget>[0] = {
+      store,
+      sessions,
+      gitEnv: async () => env,
+      platform: 'mac',
+      secrets: { forgetProjects: vi.fn() },
+      tests: compareTests
+    }
+    const target: DeletionTarget = { kind: 'task', id: 'claude' }
+    const { fingerprint } = await deletionPreview(deps, target)
+    expect(await deleteTarget(deps, target, fingerprint)).toBeNull()
     expect(stoppedInPlace).toEqual([true])
     await settled()
     expect(testsOf()).toMatchObject([undefined, { result: 'passed' }, { result: 'passed' }])

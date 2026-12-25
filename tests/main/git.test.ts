@@ -696,15 +696,18 @@ describe('existing worktrees', () => {
     await git(repo, 'worktree', 'add', '--detach', join(root, 'detached'))
     await git(repo, 'worktree', 'add', '-b', 'gone', join(root, 'gone'))
     await rm(join(root, 'gone'), { recursive: true })
+    const head = (await runGit(env, repo, 'rev-parse', 'HEAD')).trim()
     const trees = await listWorktrees(repo, env)
     expect(trees).toContainEqual({
       worktreePath: await realpath(repo),
       branch: 'main',
+      head,
       prunable: false
     })
     expect(trees).toContainEqual({
       worktreePath: await realpath(path),
       branch: 'topic',
+      head,
       prunable: false
     })
     const detachedPath = await realpath(join(root, 'detached'))

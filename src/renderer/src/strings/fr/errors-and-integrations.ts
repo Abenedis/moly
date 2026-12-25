@@ -702,6 +702,8 @@ export const errorsAndIntegrations: Pick<Translation<'fr'>, KeysOf<'errors-and-i
       refused: '{task} : {reason}',
       sessionsFailed:
         'Impossible de supprimer les sessions du worktree {task}, son dossier et sa branche restent : {message}',
+      checkFailed:
+        'Impossible de chercher du travail non enregistré dans {task}, donc rien n’a été supprimé : {reason}',
       notWorktree:
         '{path} n’est pas un worktree du dépôt {repo}, Moly ne l’a donc pas supprimé. Déplacez ou supprimez le dossier vous-même, puis supprimez de nouveau le worktree {task}.',
       worktreeFailed:

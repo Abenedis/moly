@@ -541,6 +541,8 @@ export const errorsAndIntegrations: Pick<Translation<'ru'>, KeysOf<'errors-and-i
       refused: '{task}: {reason}',
       sessionsFailed:
         'Не удалось удалить сессии {task}, поэтому рабочая копия и ветка остались: {message}',
+      checkFailed:
+        'Не удалось проверить {task} на несохранённую работу, поэтому ничего не удалено: {reason}',
       notWorktree:
         '{path} — не рабочая копия {repo}, поэтому Moly её не удалила. Переместите или удалите папку сами, затем удалите {task} ещё раз.',
       worktreeFailed:

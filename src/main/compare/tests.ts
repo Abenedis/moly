@@ -92,13 +92,13 @@ export class CompareTests {
 
   // Around work that deletes the worktrees of these tasks. The tests of the results compared with them
   // stop for it too, and start again after it.
-  async keepOutOf(taskIds: readonly string[], work: () => Promise<void>): Promise<void> {
+  async keepOutOf<T>(taskIds: readonly string[], work: () => Promise<T>): Promise<T> {
     const state = this.d.store.get()
     const ids = new Set(taskIds.flatMap((taskId) => comparisonOf(state, taskId)?.id ?? []))
     for (const taskId of taskIds) this.leaving.add(taskId)
     try {
       await Promise.all([...ids].map((id) => this.stop(id)))
-      await work()
+      return await work()
     } finally {
       for (const taskId of taskIds) this.leaving.delete(taskId)
       for (const id of ids) void this.run(id)
@@ -181,8 +181,7 @@ export class CompareTests {
           env: await this.d.testEnv(),
           signal,
           onLine: (line) => reader.push(`${line}\n`),
-          lowPriority: true,
-          untilStopped: true
+          lowPriority: true
         })
         if (run.code === null) return { result: 'none', why: 'timedOut' }
         if (isMissingCommand(run)) return { result: 'none', why: 'dependencies' }

@@ -5,7 +5,6 @@ import { parsePayload } from '../../../src/main/ipc-payload'
 import type { DraftTask } from '../../../src/shared/orchestrator/plan'
 import { findTask } from '../../../src/main/orchestrator/views'
 import { runGit } from '../../fixtures/git'
-import { taskOf } from '../../fixtures/session'
 import { PROCESS_STATE_TIMEOUT_MS } from '../../fixtures/timeouts.mts'
 import {
   builderCommits,
@@ -25,6 +24,7 @@ import {
   turn,
   withWorkHarness,
   withHome,
+  withProjectQ,
   work,
   worktree
 } from './work-harness'
@@ -58,11 +58,7 @@ describe('the ceiling shared across the Mac', () => {
 
   it('starts a queued task of another project once a task goes back to the backlog', async () => {
     state.settings.tasksOnThisMac = 1
-    state.projects.push({ ...state.projects[0], id: 'q', slug: 'q' })
-    orchestrators.reconcile(['q'])
-    state.tasks.push(
-      taskOf('home-q', { projectId: 'q', orchestratorHome: true, worktreePath: repo })
-    )
+    withProjectQ()
     await goal()
     await work.addGoal('q', { text: 'Add bye' })
     await work.submitPlan('q', plannerOf('q'), [draft('Add bye')], summary())

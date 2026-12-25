@@ -2680,7 +2680,7 @@ export const en = {
     noProjects: 'No projects.',
     checking: 'Checking for unsaved work…',
     uncommitted: 'Uncommitted changes in its folder ({count})',
-    commits: 'Commits on {branch} that are on no remote or other branch ({count})',
+    commits: 'Commits of this worktree that are on no remote or other branch ({count})',
     nothingLost: 'Nothing unsaved: its work is committed and on a remote or another branch.',
     checkFailed: 'Could not check it for unsaved work: {message}',
     previewFailed: 'Could not check what would be lost, so nothing can be deleted: {message}',
@@ -2688,6 +2688,8 @@ export const en = {
       'The repository folder {path} is missing, so its worktrees have no branches left to keep. Their sessions and the worktree folders Moly made are deleted.',
     taskRepoMissing:
       'The repository folder {path} is missing, and its local branch went with it. Its sessions are deleted, and its worktree folder too if Moly made it.',
+    changed:
+      'Something changed after this was checked, so nothing was deleted. Check what would be lost now before you delete it.',
     noMessage: 'It failed without saying why. Close this and try again.',
     failedNotice: 'Could not delete {name}: {message}',
     busy: '{task}: an agent is working in it. Stop its turn first.',
@@ -3427,7 +3429,8 @@ export const en = {
     search: 'Search models',
     noMatch: 'No models match',
     effort: 'Effort',
-    fast: 'Fast mode'
+    fast: 'Fast mode',
+    fastUnavailable: 'Not available for {model}'
   },
   quickReplies: {
     restoredAnswer: 'Answer to your question "{question}": {answer}',
@@ -4555,6 +4558,7 @@ export const en = {
       needsYou: { one: '1 task needs you', many: '{count} tasks need you' },
       working: { one: '1 task at work', many: '{count} tasks at work' },
       finished: '{count} finished',
+      opening: 'Opening…',
       ledBy: 'Led by the {project} orchestrator',
       checks: '{word} · {done}/{total}',
       sessions: 'Sessions of {task}',
@@ -5837,6 +5841,7 @@ export const en = {
       refused: '{task}: {reason}',
       sessionsFailed:
         'Could not delete the sessions of {task}, so its worktree and branch stay: {message}',
+      checkFailed: 'Could not check {task} for unsaved work, so nothing was deleted: {reason}',
       notWorktree:
         '{path} is not a worktree of {repo}, so Moly did not delete it. Move or delete the folder yourself, then delete {task} again.',
       worktreeFailed:

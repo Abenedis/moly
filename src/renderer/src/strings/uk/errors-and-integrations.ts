@@ -716,6 +716,8 @@ export const errorsAndIntegrations: Pick<Translation<'uk'>, KeysOf<'errors-and-i
       refused: '{task}: {reason}',
       sessionsFailed:
         'Не вдалося видалити сесії {task}, тож його worktree і гілка залишаються: {message}',
+      checkFailed:
+        'Не вдалося перевірити, чи є в {task} незбережена робота, тому нічого не видалено: {reason}',
       notWorktree:
         '{path} не є worktree репозиторію {repo}, тож Moly його не видалила. Перемістіть або видаліть папку самі, а потім видаліть {task} ще раз.',
       worktreeFailed:

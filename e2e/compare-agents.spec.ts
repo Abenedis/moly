@@ -1,7 +1,8 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { t } from '../src/renderer/src/strings/t'
+import type { DeletionTarget } from '../src/shared/types'
 import {
   accountOf,
   bannerOf,
@@ -20,6 +21,12 @@ import {
 import { close, TURN } from './launch'
 
 test.setTimeout(90_000)
+
+const deleteUnasked = (page: Page, target: DeletionTarget): Promise<void> =>
+  page.evaluate(async (target) => {
+    const { fingerprint } = await window.moly.deletionPreview(target)
+    await window.moly.deleteTarget(target, fingerprint)
+  }, target)
 
 test('a permission of one agent is answered on the Board like any other, and the group waits until every agent is done', async () => {
   const launched = await launchWithAgents(['claude', 'codex'], (state) => {
@@ -110,15 +117,13 @@ test('stopping one agent and deleting the worktree of another leaves the third t
     await release('codex')
     await expectReady(page)
     const { taskId } = await sessionFor(page, 'claude')
-    await page.evaluate((id) => window.moly.deleteTarget({ kind: 'task', id }), taskId)
+    await deleteUnasked(page, { kind: 'task', id: taskId })
     await openResults(page)
     await expect(columnOf(page, 'claude')).toContainText(t('compare.state.removed'))
     await expect(columnOf(page, 'grok')).toContainText(t('compare.state.stopped'))
 
-    await page.evaluate(async () => {
-      const { projects } = await window.moly.getState()
-      await window.moly.deleteTarget({ kind: 'project', id: projects[0].id })
-    })
+    const { projects } = await stateOf(page)
+    await deleteUnasked(page, { kind: 'project', id: projects[0].id })
     const { comparisons, tasks } = await stateOf(page)
     expect([comparisons, tasks]).toEqual([[], []])
     expect(await gitView(launched)).toMatchObject({ branches: ['main'], worktrees: 0 })

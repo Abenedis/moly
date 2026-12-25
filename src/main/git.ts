@@ -379,6 +379,8 @@ export async function fileAtCommit(
 export interface Worktree {
   worktreePath: string
   branch: string | null
+  // Empty in a bare repository; all zeros before the first commit.
+  head: string
   prunable: boolean
 }
 
@@ -393,6 +395,7 @@ export async function listWorktrees(repoPath: string, env: NodeJS.ProcessEnv): P
       return {
         worktreePath: (fields.find((field) => field.startsWith('worktree ')) ?? '').slice(9),
         branch: branch?.slice('branch refs/heads/'.length) ?? null,
+        head: (fields.find((field) => field.startsWith('HEAD ')) ?? '').slice(5),
         prunable: fields.some((field) => field === 'prunable' || field.startsWith('prunable '))
       }
     })

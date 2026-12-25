@@ -45,6 +45,7 @@ import type {
   BackgroundItem,
   ChatItem,
   CliCheck,
+  DeletionPreview,
   DeletionTarget,
   ConsoleWindow,
   LimitSnapshot,
@@ -248,6 +249,8 @@ interface MolyStore {
   starAnswer: StarAnswer
   orchestrators: Record<string, OrchestratorState>
   orchestratorsLoaded: boolean
+  // The project whose orchestrator was asked for last and has not opened yet.
+  openingOrchestrator: string | null
   // What on this Mac, full memory or load, kept each project's queued tasks from starting at its
   // last try.
   machineHeld: Record<string, MachineHold | null>
@@ -385,6 +388,7 @@ export const useMoly = create<MolyStore>(() => ({
   skillFlowPanels: {},
   orchestrators: {},
   orchestratorsLoaded: false,
+  openingOrchestrator: null,
   machineHeld: {},
   machineStatus: null,
   autoCeiling: null,
@@ -1260,8 +1264,11 @@ export async function archiveSession(sessionId: string): Promise<void> {
   selectInSpace(project.spaceId, sessionAfterArchive(state, project.spaceId, sessionId))
 }
 
-export function deleteTarget(target: DeletionTarget): Promise<void> {
-  return stayInSpace(() => window.moly.deleteTarget(target))
+export function deleteTarget(
+  target: DeletionTarget,
+  seenFingerprint: string
+): Promise<DeletionPreview | null> {
+  return stayInSpace(() => window.moly.deleteTarget(target, seenFingerprint))
 }
 
 export function removeSession(sessionId: string): Promise<void> {
@@ -1270,10 +1277,10 @@ export function removeSession(sessionId: string): Promise<void> {
 
 // Sessions leave one state event at a time, so the next session is picked once the whole removal
 // is over, never a sibling about to go.
-async function stayInSpace(remove: () => Promise<void>): Promise<void> {
+async function stayInSpace<T>(remove: () => Promise<T>): Promise<T> {
   const { state, selectedSessionId } = useMoly.getState()
   try {
-    await remove()
+    return await remove()
   } finally {
     const current = useMoly.getState()
     if (state && current.state && selectedSessionId && !current.selectedSessionId) {
@@ -1347,7 +1354,8 @@ function show(sessionId: string | null): void {
       settingsView: null,
       settingsHistory: [],
       backgroundOpen: false,
-      appError: null
+      appError: null,
+      openingOrchestrator: null
     }
     return { ...next, ...pruneHistories(store, next) }
   })
@@ -2421,16 +2429,36 @@ export const OPEN_PANEL: OrchestratorPanelState = {
   shown: null
 }
 
-// The orchestrator's conversation opens like a session; the first time, Moly Lab creates it. A
-// selection made while Main answers wins: the late answer neither takes the view back nor reports
-// that it opened.
+const orchestratorRequests = new Map<string, ReturnType<typeof window.moly.openOrchestrator>>()
+
+// Asks for one project share a request while Main has not answered, so the last of them still hears
+// that the conversation is new.
+function requestOrchestrator(projectId: string): ReturnType<typeof window.moly.openOrchestrator> {
+  let request = orchestratorRequests.get(projectId)
+  if (!request) {
+    request = window.moly
+      .openOrchestrator(projectId)
+      .finally(() => orchestratorRequests.delete(projectId))
+    orchestratorRequests.set(projectId, request)
+  }
+  return request
+}
+
+// The orchestrator's conversation opens like a session; the first time, Moly Lab creates it. Asking
+// counts as a selection, and a later one wins: the late answer neither takes the view back nor
+// reports that it opened.
 export async function openOrchestrator(projectId: string): Promise<boolean> {
-  const asked = selectionCount
-  const { sessionId, created } = await window.moly.openOrchestrator(projectId)
-  if (selectionCount !== asked) return false
-  if (created) selectCreated(sessionId)
-  else select(sessionId)
-  return true
+  const asked = ++selectionCount
+  useMoly.setState({ openingOrchestrator: projectId })
+  try {
+    const { sessionId, created } = await requestOrchestrator(projectId)
+    if (selectionCount !== asked) return false
+    if (created) selectCreated(sessionId)
+    else select(sessionId)
+    return true
+  } finally {
+    if (selectionCount === asked) useMoly.setState({ openingOrchestrator: null })
+  }
 }
 
 // From anywhere: the project's orchestrator opens with the task shown in its work panel.

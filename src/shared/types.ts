@@ -1607,6 +1607,8 @@ export interface DeletionPreview {
   losses: TaskLoss[]
   // Ids of projects whose repository folder is gone: their tasks have no branch to lose and no loss.
   missingRepos: string[]
+  // Changes whenever another worktree, file or commit would be lost, even at the same counts.
+  fingerprint: string
 }
 
 export type ExistingTaskSource =
@@ -1926,7 +1928,8 @@ export interface MolyApi {
   saveLocalMergePatch(taskId: string): Promise<void>
   openProjectFolder(projectId: string): Promise<void>
   deletionPreview(target: DeletionTarget): Promise<DeletionPreview>
-  deleteTarget(target: DeletionTarget): Promise<void>
+  // Deletes nothing and returns the new preview when the losses no longer match the fingerprint.
+  deleteTarget(target: DeletionTarget, seenFingerprint: string): Promise<DeletionPreview | null>
   listTickets(
     projectId: string,
     o?: { allGithub?: boolean; githubOnly?: boolean }

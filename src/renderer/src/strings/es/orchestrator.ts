@@ -1276,6 +1276,7 @@ export const orchestrator: Pick<Translation<'es'>, KeysOf<'orchestrator'>> = {
         many: '{count} tareas en marcha'
       },
       finished: '{count} terminadas',
+      opening: 'Abriendo…',
       ledBy: 'Lo dirige el orquestador de {project}',
       checks: '{word} · {done}/{total}',
       sessions: 'Sesiones de {task}',

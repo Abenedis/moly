@@ -1524,7 +1524,10 @@ const PAYLOADS: { [M in MolyMethod]: Params<Parameters<MolyApi[M]>> } = {
   saveLocalMergePatch: [['taskId', id]],
   openProjectFolder: [['projectId', id]],
   deletionPreview: [['target', deletionTarget]],
-  deleteTarget: [['target', deletionTarget]],
+  deleteTarget: [
+    ['target', deletionTarget],
+    ['seenFingerprint', nonEmptyText]
+  ],
   createSession: [['input', newSession]],
   archiveSession: [['sessionId', id]],
   restoreSession: [['sessionId', id]],

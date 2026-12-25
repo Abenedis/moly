@@ -1085,6 +1085,7 @@ async function start(): Promise<void> {
     bash: await windowsGitBash()
   })
   const orchestratorWork = new OrchestratorWork({
+    log: recordExit,
     orchestrators,
     state: () => store.get(),
     sessions: manager,
