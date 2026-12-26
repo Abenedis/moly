@@ -260,6 +260,7 @@ import {
   type ReadyStart,
   type TargetUpdate
 } from './local-merge'
+import { conflictPrompt } from './merge-prompt'
 import { linearTrouble, type LinearWorkSource } from './linear-source'
 import {
   catchUpTarget,
@@ -4953,19 +4954,6 @@ async function removeUnchangedWorktree(
       { cause: error }
     )
   }
-}
-
-function conflictPrompt(
-  target: string,
-  { files, commits }: Extract<TargetUpdate, { kind: 'conflict' }>
-): string {
-  const listed = (lines: string[]): string =>
-    lines.length > 0 ? lines.join('\n') : tEnglish('orchestrator.agent.mergeUnlisted')
-  return tEnglish('orchestrator.agent.mergeMain', {
-    target,
-    files: listed(files),
-    commits: listed(commits)
-  })
 }
 
 function stamp(): string {
