@@ -1,10 +1,5 @@
 import { useEffect } from 'react'
-import {
-  AGENT_KINDS,
-  type AgentKind,
-  type AppState,
-  type SpaceIdentity
-} from '../../../shared/types'
+import { AGENT_KINDS, type AgentKind, type AppState, type Space } from '../../../shared/types'
 import { signInState } from '../first-run'
 import { agentName } from '../format'
 import { currentSpace } from '../space-navigation'
@@ -33,7 +28,7 @@ export function FirstRunAgents({ state }: { state: AppState }): React.JSX.Elemen
     <div className="mx-auto mt-8 w-full max-w-[480px] px-4 pb-8">
       <RowGroup title={t('board.firstRunAgents')} lead={t('board.firstRunAgentsLead')}>
         {AGENT_KINDS.map((agent) => (
-          <AgentRow key={agent} agent={agent} identity={space.identity} />
+          <AgentRow key={agent} agent={agent} space={space} />
         ))}
       </RowGroup>
     </div>
@@ -52,16 +47,10 @@ function lookAgain(): void {
   )
 }
 
-function AgentRow({
-  agent,
-  identity
-}: {
-  agent: AgentKind
-  identity: SpaceIdentity
-}): React.JSX.Element {
+function AgentRow({ agent, space }: { agent: AgentKind; space: Space }): React.JSX.Element {
   const installed = useMoly((store) => store.cliCheck?.current[agent] != null)
   const health = useMoly((store) => store.accountHealth)
-  const signIn = installed ? signInState(agent, identity, health) : null
+  const signIn = installed ? signInState(agent, space, health) : null
   return (
     <div className="flex items-start gap-2.5 px-3.5 py-2.5 text-[13px]">
       <span className="flex h-5 items-center">

@@ -59,6 +59,19 @@ it('says for each installed agent whether it is signed in, or what is missing', 
   expect(rowText(container, 'grok')).toBe(`1.0.77${t('newTask.noAccount', { agent: 'Grok' })}`)
 })
 
+it('asks for an account in a space that never uses the login of the terminal', async () => {
+  mockMoly({ checkAccounts })
+  act(() => {
+    installed({ claude: '2.1.357', codex: null, grok: null })
+    apply({ type: 'accounts-health', health: [defaultLogin('claude', 'ok')] })
+  })
+  const state = defaultState()
+  state.spaces[0].strictMode = true
+  const { container } = render(createElement(FirstRunAgents, { state }))
+  await flush()
+  expect(rowText(container, 'claude')).toBe(`2.1.357${t('newTask.noAccount', { agent: 'Claude' })}`)
+})
+
 it('says nothing about signing in while that is not known', async () => {
   mockMoly({ checkAccounts })
   act(() => {

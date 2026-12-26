@@ -2,9 +2,10 @@ import {
   accountIdsFor,
   defaultLimitId,
   HAS_DEFAULT_LOGIN,
+  isIsolatedSpace,
   type AccountHealth,
   type AgentKind,
-  type SpaceIdentity
+  type Space
 } from '../../shared/types'
 import { needsAccountSignIn } from './account-health'
 
@@ -14,11 +15,12 @@ import { needsAccountSignIn } from './account-health'
  */
 export function signInState(
   agent: AgentKind,
-  identity: SpaceIdentity,
+  space: Space,
   health: Record<string, AccountHealth>
 ): 'signed-in' | 'terminal-signed-out' | 'no-account' | null {
-  const listed = accountIdsFor(identity, agent)
-  if (listed.length === 0 && !HAS_DEFAULT_LOGIN[agent]) return 'no-account'
+  const listed = accountIdsFor(space.identity, agent)
+  const usesTerminal = HAS_DEFAULT_LOGIN[agent] && !isIsolatedSpace(space)
+  if (listed.length === 0 && !usesTerminal) return 'no-account'
   const logins = listed.length > 0 ? listed : [defaultLimitId(agent)]
   if (logins.some((id) => health[id]?.state === 'ok')) return 'signed-in'
   return listed.length === 0 && needsAccountSignIn(health[defaultLimitId(agent)])

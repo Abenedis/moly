@@ -672,6 +672,11 @@ export interface Space {
   jiraFilter: string | null
 }
 
+// Such a space runs agents on accounts of its own alone, never on the login of the terminal.
+export function isIsolatedSpace(space: Space): boolean {
+  return space.strictMode || space.configMode === 'own'
+}
+
 export interface SkippedLink {
   rel: string
   reason: 'missing' | 'never-shared' | 'invalid' | 'loop'
