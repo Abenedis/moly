@@ -369,47 +369,9 @@ export const orchestrator: Pick<Translation<'fr'>, KeysOf<'orchestrator'>> = {
     firstRunBody:
       'Choisissez un dossier sur votre Mac, puis dites à un agent quoi construire. Tout ce qui vous attend s’affiche ici.',
     addProjectFolder: 'Ajouter un dossier de projet',
-    firstRunWizard: {
-      stepsLabel: 'Étapes du premier lancement',
-      step: { agents: 'Agents', account: 'Connexion', project: 'Projet' },
-      back: 'Retour',
-      next: 'Suivant',
-      agents: {
-        title: 'Bienvenue dans Moly Lab',
-        lead:
-          'Le tableau est vide. Les étapes ci-dessous sont facultatives — Ajouter un dossier de projet ouvre toujours un dépôt existant.',
-        cliNote:
-          'Moly lit chaque CLI depuis votre terminal. Sous Windows, utilisez Installer si un outil manque.',
-        hintNone: 'Il vous faut au moins un agent. Ajoutez les autres plus tard dans À propos.',
-        hintSome: 'Installez les autres CLI plus tard dans À propos quand vous en aurez besoin.',
-        hintAll: 'Les trois CLI sont disponibles.'
-      },
-      account: {
-        title: 'Connexion',
-        lead:
-          'Associez un fournisseur pour les limites du plan dans cet espace. Claude et Codex peuvent aussi utiliser la connexion déjà sur cet ordinateur.',
-        skip: 'Passer pour l’instant',
-        signIn: 'Se connecter',
-        provider: {
-          claude: 'Claude Code et chat Anthropic',
-          codex: 'Codex dans le terminal',
-          grok: 'Grok dans le terminal'
-        },
-        status: {
-          pickProvider:
-            'Choisissez un fournisseur. Claude et Codex peuvent utiliser votre connexion terminal ; Grok nécessite un compte Moly. Vous pouvez passer et vous connecter plus tard.',
-          pickSignIn: 'La connexion s’ouvre dans votre navigateur.',
-          signedIn: 'Connecté. Vous pouvez continuer ou choisir un autre fournisseur.',
-          skipped: 'Connexion passée. Revenez pour vous connecter, ou continuez pour ajouter un projet.'
-        }
-      },
-      project: {
-        title: 'Projet',
-        lead:
-          'Ouvrez un dossier existant ou créez-en un nouveau ci-dessous. Puis dites à un agent quoi construire.',
-        orCreate: 'Ou créez un nouveau dossier ci-dessous.'
-      }
-    },
+    firstRunAgents: 'Agents sur cet ordinateur',
+    firstRunAgentsLead:
+      'Moly lance les agents disponibles dans votre terminal. Un seul suffit pour commencer, s’il est connecté.',
     bulk: {
       answers: 'Sera pris comme la réponse',
       pick: 'Choisir « {name} » dans « {worktree} » pour répondre à plusieurs sessions à la fois',

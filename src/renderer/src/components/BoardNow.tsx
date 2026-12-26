@@ -1,5 +1,5 @@
 import { pauseOffscreen } from '../offscreen-motion'
-import { GitPullRequest } from 'lucide-react'
+import { FolderPlus, GitPullRequest, Plus } from 'lucide-react'
 import { shortcutLabel } from '../../../shared/shortcuts'
 import { currentPlatform } from '../platform'
 import type { AppState } from '../../../shared/types'
@@ -10,12 +10,12 @@ import { sessionGlyph, sessionGlyphLabel } from '../glyphs'
 import { useNow } from '../hooks'
 import type { WorktreePull } from '../../../shared/pull-requests'
 import { problemLine, pullHeadline, type BoardPulls } from '../pull-requests'
-import { select, useMoly } from '../store'
+import { openNewProject, select, useMoly } from '../store'
 import { t } from '../strings/t'
-import { FirstRunWizard } from './FirstRunWizard'
 import { AgentLogo } from './AgentLogo'
 import { LedRunning } from './BoardOrchestrators'
 import { ComparisonRunning } from './BoardComparisons'
+import { FirstRunAgents } from './FirstRunAgents'
 import { BoardPage, BoardSection } from './BoardPage'
 import { PausedStatus } from './PausedStatus'
 import { PickBox } from './PickBox'
@@ -34,7 +34,13 @@ export function BoardNow({
   pulls: BoardPulls
   filter: string | null
 }): React.JSX.Element {
-  if (state.projects.length === 0) return <FirstRunWizard state={state} />
+  if (state.projects.length === 0)
+    return (
+      <>
+        <FirstRun />
+        <FirstRunAgents state={state} />
+      </>
+    )
   const space = state.spaces.find(({ id }) => id === filter)
   return (
     <BoardPage>
@@ -86,6 +92,22 @@ export function BoardNow({
         )}
       </BoardSection>
     </BoardPage>
+  )
+}
+
+function FirstRun(): React.JSX.Element {
+  return (
+    <div className="mx-auto mt-[72px] grid max-w-[380px] justify-items-center gap-2 text-center">
+      <span className="empty-icon" aria-hidden="true">
+        <FolderPlus />
+      </span>
+      <h2 className="text-[15px] font-semibold">{t('board.firstRunTitle')}</h2>
+      <p className="text-xs text-muted">{t('board.firstRunBody')}</p>
+      <button type="button" className="btn btn-primary btn-lg mt-2" onClick={openNewProject}>
+        <Plus />
+        {t('board.addProjectFolder')}
+      </button>
+    </div>
   )
 }
 

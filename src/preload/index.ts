@@ -296,6 +296,7 @@ const api: MolyApi = {
   updateCli: invoke('updateCli'),
   postponeCliUpdate: invoke('postponeCliUpdate'),
   installCli: invoke('installCli'),
+  refreshCli: invoke('refreshCli'),
   rememberSelection: invoke('rememberSelection'),
   forgetOpenedChat: invoke('forgetOpenedChat'),
   setShortcutRecording: invoke('setShortcutRecording'),

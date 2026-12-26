@@ -2774,51 +2774,9 @@ export const en = {
     firstRunBody:
       'Pick a folder on your Mac, then tell an agent what to build. Anything that needs you shows up here.',
     addProjectFolder: 'Add a project folder',
-    firstRunWizard: {
-      stepsLabel: 'First-run steps',
-      step: {
-        agents: 'Agents',
-        account: 'Sign in',
-        project: 'Project'
-      },
-      back: 'Back',
-      next: 'Next',
-      agents: {
-        title: 'Welcome to Moly Lab',
-        lead:
-          'Your board is empty. The steps below are optional — use Add a project folder anytime to open an existing repo.',
-        cliNote:
-          'Moly reads each CLI from your terminal. On Windows, use Install when a tool is missing.',
-        hintNone: 'You need at least one agent. Add the rest later in About.',
-        hintSome: 'Install the other CLIs later in About when you need them.',
-        hintAll: 'All three CLIs are available.'
-      },
-      account: {
-        title: 'Sign in',
-        lead:
-          'Link a provider for plan limits in this space. Claude and Codex can also use the sign-in already on this computer.',
-        skip: 'Skip for now',
-        signIn: 'Sign in',
-        provider: {
-          claude: 'Claude Code and Anthropic chat',
-          codex: 'Codex in the terminal',
-          grok: 'Grok in the terminal'
-        },
-        status: {
-          pickProvider:
-            'Pick a provider. Claude and Codex can use your terminal sign-in; Grok needs an account in Moly. You can skip and sign in later.',
-          pickSignIn: 'Sign in opens in your browser.',
-          signedIn: 'Signed in. You can continue or pick another provider.',
-          skipped: 'Sign-in skipped. Go back to sign in, or continue to add a project.'
-        }
-      },
-      project: {
-        title: 'Project',
-        lead:
-          'Open a folder you already have, or create a new one below. Then tell an agent what to build.',
-        orCreate: 'Or create a new folder below.'
-      }
-    },
+    firstRunAgents: 'Agents on this computer',
+    firstRunAgentsLead:
+      'Moly runs the agents your terminal can run. One signed-in agent is enough.',
     bulk: {
       answers: 'Will be taken as the answer',
       pick: 'Pick {name} in {worktree} to reply to several sessions at once',

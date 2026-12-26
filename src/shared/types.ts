@@ -2024,6 +2024,8 @@ export interface MolyApi {
   /** Puts off the version now offered until Moly's next launch. */
   postponeCliUpdate(agent: UpdatableAgent): Promise<void>
   installCli(agent: AgentKind): Promise<void>
+  /** Looks for the CLI again on a PATH read just now; what it finds arrives as a cli-check event. */
+  refreshCli(agent: AgentKind): Promise<void>
   rememberSelection(selection: RememberedSelection): Promise<void>
   forgetOpenedChat(sessionId: string): Promise<void>
   setShortcutRecording(recording: boolean): Promise<void>

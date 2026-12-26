@@ -360,47 +360,9 @@ export const orchestrator: Pick<Translation<'es'>, KeysOf<'orchestrator'>> = {
     firstRunBody:
       'Elige una carpeta de tu Mac y dile a un agente qué construir. Todo lo que te necesite aparecerá aquí.',
     addProjectFolder: 'Añadir carpeta de proyecto',
-    firstRunWizard: {
-      stepsLabel: 'Pasos del primer inicio',
-      step: { agents: 'Agentes', account: 'Inicio de sesión', project: 'Proyecto' },
-      back: 'Atrás',
-      next: 'Siguiente',
-      agents: {
-        title: 'Bienvenido a Moly Lab',
-        lead:
-          'El tablero está vacío. Los pasos siguientes son opcionales — Añadir carpeta de proyecto siempre abre un repositorio existente.',
-        cliNote:
-          'Moly lee cada CLI desde tu terminal. En Windows, usa Instalar cuando falte una herramienta.',
-        hintNone: 'Necesitas al menos un agente. Añade el resto después en Acerca de.',
-        hintSome: 'Instala los otros CLI más tarde en Acerca de cuando los necesites.',
-        hintAll: 'Los tres CLI están disponibles.'
-      },
-      account: {
-        title: 'Inicio de sesión',
-        lead:
-          'Vincula un proveedor para los límites del plan en este espacio. Claude y Codex también pueden usar el inicio de sesión del terminal en este equipo.',
-        skip: 'Omitir por ahora',
-        signIn: 'Iniciar sesión',
-        provider: {
-          claude: 'Claude Code y chat de Anthropic',
-          codex: 'Codex en la terminal',
-          grok: 'Grok en la terminal'
-        },
-        status: {
-          pickProvider:
-            'Elige un proveedor. Claude y Codex pueden usar tu sesión en la terminal; Grok necesita una cuenta en Moly. Puedes omitir e iniciar sesión después.',
-          pickSignIn: 'El inicio de sesión se abre en el navegador.',
-          signedIn: 'Sesión iniciada. Puedes continuar o elegir otro proveedor.',
-          skipped: 'Inicio de sesión omitido. Vuelve para iniciar sesión o continúa para añadir un proyecto.'
-        }
-      },
-      project: {
-        title: 'Proyecto',
-        lead:
-          'Abre una carpeta que ya tengas o crea una nueva abajo. Luego dile a un agente qué construir.',
-        orCreate: 'O crea una carpeta nueva abajo.'
-      }
-    },
+    firstRunAgents: 'Agentes en este equipo',
+    firstRunAgentsLead:
+      'Moly ejecuta los agentes disponibles en tu terminal. Para empezar basta con uno en el que hayas iniciado sesión.',
     bulk: {
       answers: 'Se tomará como la respuesta',
       pick: 'Elegir «{name}» en «{worktree}» para responder a varias sesiones a la vez',

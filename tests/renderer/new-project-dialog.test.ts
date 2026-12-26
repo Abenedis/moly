@@ -18,7 +18,6 @@ import {
   stubScrollIntoView,
   stubResizeObserver
 } from '../fixtures/dom'
-import { NO_READ_ERRORS } from '../fixtures/cli-check'
 
 const initial = useMoly.getState()
 beforeEach(() => useMoly.setState(initial, true))
@@ -196,22 +195,8 @@ it.each([
     stubScrollIntoView()
     stubResizeObserver()
     const pickRepo = vi.fn()
-    mockMoly({
-      pickRepo,
-      getCliCheck: vi.fn(async () => ({
-        state: 'verified',
-        results: [],
-        current: { claude: '2.0', codex: null, grok: null },
-        readErrors: NO_READ_ERRORS,
-        verified: { claude: '2.0', codex: null }
-      }))
-    })
+    mockMoly({ pickRepo })
     const state = defaultState()
-    if (Component === Board) {
-      state.projects = []
-      state.tasks = []
-      state.sessions = []
-    }
     useMoly.setState({ state, emptySpaceId: Component === Sidebar ? state.spaces[0].id : null })
     const { container } = render(createElement(Component, { state }))
     await click(button(container, label))
