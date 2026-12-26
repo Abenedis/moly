@@ -67,20 +67,17 @@ import {
 } from '../../shared/orchestrator/plan-check'
 import {
   failedTests,
-  e2eRerunPassed,
   fixesFailedE2e,
   hasNamedFailures,
   fixGoalText,
   fullRunDue,
   fullRunWanted,
   openFixGoal,
-  rerunPassed,
   testsToSteady,
   sendRefusal,
   waitsToSend
 } from '../../shared/orchestrator/full-run'
 import { dueQuestions, nextDeadline, timeoutEvent } from '../../shared/orchestrator/questions'
-import type { HeavyWork } from '../heavy-work'
 import type { HeavyKind, MachineHold } from '../../shared/core-budget'
 import { resolveMacLimit, type TaskLimit } from '../../shared/task-limit'
 import {
@@ -171,8 +168,7 @@ import { findFlow } from '../../shared/skill-flows'
 import { clockTime } from '../../renderer/src/format'
 import { t, tEnglish } from '../../renderer/src/strings/t'
 import { LocalizedError } from '../../shared/localized-error'
-import type { SessionManager, TaskLock } from '../agents/session-manager'
-import type { LimitService } from '../limits/limit-service'
+import type { TaskLock } from '../agents/session-manager'
 import { accountLimits } from '../limits/switch-policy'
 import { defaultBranchOf, effectiveMergePolicy } from '../finish/merge-policy'
 import { MAX_TIMER_MS } from '../deadline'
@@ -200,7 +196,6 @@ import type { GoalMove } from '../../shared/orchestrator/goal-move'
 import type { HandOverWay } from '../../shared/orchestrator/hand-over'
 import { chainOf } from '../work/chain'
 import { checksUnattended } from '../work/fresh-checks'
-import type { TaskChecks } from '../work/task-checks'
 import { onlyTests } from '../work/test-files'
 import {
   deleteRefusal,
@@ -260,7 +255,7 @@ import {
   type ReadyStart,
   type TargetUpdate
 } from './local-merge'
-import { linearTrouble, type LinearWorkSource } from './linear-source'
+import { linearTrouble } from './linear-source'
 import {
   catchUpTarget,
   fetchTarget,
@@ -268,10 +263,8 @@ import {
   pushCommit,
   type PullRequestGh
 } from './pull-request'
-import type { Orchestrators } from './orchestrators'
-import type { runProjectTests, TestRun } from './project-tests'
 import { FullRunQueue } from './full-run-queue'
-import { fullRunFailure, fullRunSteps, type FullRunResult, type runFullRun } from './full-run'
+import { fullRunFailure, fullRunSteps, type FullRunResult } from './full-run'
 import { readReality } from './reality'
 import { SentPulls } from './sent-pulls'
 import { StallWatch } from './stall-watch'
@@ -291,7 +284,6 @@ import {
   type RanStage,
   type TestProgress
 } from '../../shared/orchestrator/test-progress'
-import type { TestOutputReading } from '../../shared/orchestrator/test-output-reader'
 import { OUTPUT_TAIL, ROUND_OUTPUT_TAIL } from '../../shared/orchestrator/output-tail'
 import {
   fixTestsPrompt,
@@ -299,7 +291,7 @@ import {
   tryAgainPrompt
 } from '../../shared/orchestrator/round-failure'
 import { isMissingCommand, isUnbriefed, SETUP_FAILED, setupReason } from './dependency-setup'
-import { wordsCommand, type CommandShell } from './command-shell'
+import { wordsCommand } from './command-shell'
 import {
   dropFolderLink,
   linkMainModules,
@@ -317,25 +309,21 @@ import { findTask } from './views'
 import { splitLines } from '../../shared/lines'
 import { FAST_OPTION } from '../../shared/config-options'
 import { workFlow } from '../../shared/work-flow'
-
-// updating: it took in the target and tests again before it merges.
-type MergeOutcome =
-  | { kind: 'merged' | 'conflict' | 'pull' | 'updating' }
-  | Extract<FolderMerge, { kind: 'in-the-way' }>
-
-// The branch a task merges into, by the name its builder knows it by, and that branch's commit now.
-interface MergeTarget {
-  target: string
-  commit: string
-}
-
-// A test turn's hold on the core budget. take waits for room unless the turn already holds it, and
-// rejects with the signal's reason when the signal aborts the wait; release may be called at any
-// time and again, and a take after it waits for room anew.
-export interface TestRoom {
-  take(signal: AbortSignal): Promise<void>
-  release(): void
-}
+import type { WorkDeps } from './deps'
+export type { WorkDeps } from './deps'
+export type { TestRoom } from './pipeline-types'
+import {
+  type MergeOutcome,
+  type MergeTarget,
+  type MainTip,
+  type TaskTestRun,
+  type TestRoom,
+  RERUN_PASSED
+} from './pipeline-types'
+import { FLOW_ERRORS } from './flow-errors'
+import { stamp } from './time'
+import { builderBinding, builderTaskForSession } from './builder-lookup'
+import { disposeRoomWaits, retryWhenRoom as queueWhenRoom, workLeaving } from './context'
 
 // What a task's dependencies still need once nothing can be linked.
 interface NeededInstall {
@@ -345,93 +333,8 @@ interface NeededInstall {
   folder: string | null
 }
 
-// The project's main branch tip, where the whole suite runs.
-interface MainTip {
-  repoPath: string
-  commit: string
-}
-
-const FLOW_ERRORS = {
-  code: { gone: 'orchestrator.checksFlowGone', wrongKind: 'orchestrator.checksFlowWrongKind' },
-  plan: {
-    gone: 'orchestrator.planChecksFlowGone',
-    wrongKind: 'orchestrator.planChecksFlowWrongKind'
-  }
-} as const
-
-export interface WorkDeps {
-  orchestrators: Pick<
-    Orchestrators,
-    'canAct' | 'get' | 'all' | 'dispatch' | 'restore' | 'startOver'
-  >
-  state: () => AppState
-  sessions: Pick<
-    SessionManager,
-    | 'createTask'
-    | 'createSession'
-    | 'renameSession'
-    | 'sendPrompt'
-    | 'enqueue'
-    | 'savedSummary'
-    | 'cancel'
-    | 'lockTask'
-    | 'notice'
-    | 'resumeQuitWork'
-    | 'markBuilder'
-    | 'removeAfterTurn'
-    | 'answerQuestion'
-    | 'archiveSession'
-    | 'transcriptSnapshot'
-    | 'setOfferedOption'
-    | 'takeSkillFlow'
-    | 'quitSignal'
-    | 'taskBusy'
-    | 'endedTurnsClosed'
-  >
-  // What is known of each account's limits, to tell which builders have an account free to build on.
-  limits: Pick<LimitService, 'snapshot' | 'exhaustedUntil'>
-  startOptions: (projectId: string, agent: AgentKind) => CreateSessionOptions
-  gitEnv: (projectId: string) => Promise<NodeJS.ProcessEnv>
-  testEnv: () => Promise<NodeJS.ProcessEnv>
-  // Looked up per run, so a Git for Windows installed while Moly runs is seen.
-  commandShell: () => Promise<CommandShell>
-  runTests: typeof runProjectTests
-  runFullRun: typeof runFullRun
-  report: (message: string) => void
-  // Writes a line to the diagnostics log, showing nothing on screen.
-  log: (line: string) => void
-  // Ends a builder's wait for a limit reset, so the reset does not carry it on.
-  dropLimitWait: (sessionId: string) => void
-  skillFlows: () => Promise<SkillFlow[]>
-  checks: Pick<TaskChecks, 'built' | 'round' | 'testsFixed' | 'resolved'>
-  // Where tickets come from and where their status is kept; absent when no tracker is wired in.
-  linear?: LinearWorkSource
-  // gh for a project whose tasks go into main through pull requests; null where Moly merges them
-  // on this Mac.
-  pullRequests: (projectId: string) => Promise<PullRequestGh | null>
-  // Asks the pull request watcher to read a project's pull requests now, not at its next poll.
-  readPulls: (projectId: string) => void
-  // Tells the author something only they can act on, when Moly is not in front.
-  notify: (title: string, body: string) => void
-  // Admits new tasks and the batch run only while this Mac has room for them.
-  heavyWork: Pick<HeavyWork, 'enter' | 'whenRoom' | 'share' | 'autoCeiling'>
-  // What on this Mac kept a project's queued tasks from starting at its last try, if anything.
-  reportMachineHeld: (projectId: string, hold: MachineHold | null) => void
-  // Sends the progress of the test runs going now to the window.
-  publishTestProgress: (progress: TestProgress) => void
-}
-
 // How many of main's newest commits are read for the work of waiting goals.
 const MAIN_HISTORY = 1000
-
-// A run of a task's tests, with what its output told the board.
-type TaskTestRun = TestRun & { reading?: TestOutputReading }
-
-const RERUN_PASSED: Record<TestRerun['passes'], (run: TestRun) => boolean> = {
-  exit: (run) => run.passed,
-  unit: rerunPassed,
-  e2e: e2eRerunPassed
-}
 
 // Carries a goal through its planner to tasks, and each task through its worktree and builder,
 // tests, ready, and Accept into main.
@@ -1955,8 +1858,7 @@ export class OrchestratorWork {
   async dispose(): Promise<void> {
     this.disposed = true
     if (this.clock) clearTimeout(this.clock)
-    for (const drop of this.roomWaits.values()) drop()
-    this.roomWaits.clear()
+    disposeRoomWaits(this.roomWaits)
     await this.stalls.dispose()
     this.liveTests.dispose()
     for (const run of this.testRuns.values()) run.abort()
@@ -2141,12 +2043,7 @@ export class OrchestratorWork {
   }
 
   private builderTask(sessionId: string): { projectId: string; task: OrchestratorTask } | null {
-    const molyTask = this.d
-      .state()
-      .tasks.find(({ builderSessionId }) => builderSessionId === sessionId)
-    if (!molyTask || !this.d.orchestrators.canAct(molyTask.projectId)) return null
-    const task = workingTask(this.d.orchestrators.get(molyTask.projectId), molyTask.id)
-    return task ? { projectId: molyTask.projectId, task } : null
+    return builderTaskForSession(this.d, sessionId)
   }
 
   // A waiting task follows its builder: the time it continues moves with the limit's, and a
@@ -2484,12 +2381,9 @@ export class OrchestratorWork {
   }
 
   private retryWhenRoom(projectId: string, kind: HeavyKind): void {
-    if (this.disposed) return
-    const drop = this.d.heavyWork.whenRoom(projectId, kind, () => {
-      this.roomWaits.delete(projectId)
-      if (this.d.orchestrators.canAct(projectId)) void this.startQueued(projectId)
-    })
-    this.roomWaits.set(projectId, drop)
+    queueWhenRoom(this.d, this.roomWaits, this.disposed, projectId, kind, (id) =>
+      this.startQueued(id)
+    )
   }
 
   private announceAutoMigration(projectId: string): void {
@@ -3576,7 +3470,7 @@ export class OrchestratorWork {
   // is and is done again when the project is reconciled after the restart, so a failure of its own
   // shows up then.
   private leaving(): boolean {
-    return this.disposed || this.d.sessions.quitSignal.aborted
+    return workLeaving(this.disposed, this.d.sessions.quitSignal.aborted)
   }
 
   // The chat line and the task's card carry the error's first line as why the task is stuck. agent:
@@ -3662,10 +3556,7 @@ export class OrchestratorWork {
   }
 
   private builderOf(task: OrchestratorTask): { molyTaskId: string; sessionId: string } | null {
-    const molyTask = this.d.state().tasks.find(({ id }) => id === task.molyTaskId)
-    return molyTask?.builderSessionId
-      ? { molyTaskId: molyTask.id, sessionId: molyTask.builderSessionId }
-      : null
+    return builderBinding(this.d, task)
   }
 
   private allowed(
@@ -4966,8 +4857,4 @@ function conflictPrompt(
     files: listed(files),
     commits: listed(commits)
   })
-}
-
-function stamp(): string {
-  return new Date().toISOString()
 }
