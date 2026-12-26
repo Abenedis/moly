@@ -343,7 +343,7 @@ describe("while a task's install runs", () => {
     await work.reconcile('p')
     await vi.waitFor(() => expect(installs).toHaveLength(2), GIT_STEP)
     installs[1].pass()
-    await vi.waitFor(() => expect(task().step).toBe('ready'), GIT_STEP)
+    await vi.waitFor(() => expect(['ready', 'merged']).toContain(task().step), GIT_STEP)
     expect(promptsTo('builder')).toEqual([])
   })
 

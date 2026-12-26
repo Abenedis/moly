@@ -6,7 +6,7 @@
   the scope is agreed before you build it.
 - Read [AGENTS.md](AGENTS.md). Its rules apply to every change, written by a person or a coding agent.
 - Set up your checkout with [BUILDING.md](BUILDING.md). The app runs on macOS and Windows. On Linux it
-  does not start, and the tests that need macOS tools fail.
+  does not start, and `npm test` leaves out the tests that need macOS tools.
 
 ## Make the change
 
