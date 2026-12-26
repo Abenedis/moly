@@ -15,6 +15,7 @@ import { t } from '../strings/t'
 import { AgentLogo } from './AgentLogo'
 import { LedRunning } from './BoardOrchestrators'
 import { ComparisonRunning } from './BoardComparisons'
+import { FirstRunAgents } from './FirstRunAgents'
 import { BoardPage, BoardSection } from './BoardPage'
 import { PausedStatus } from './PausedStatus'
 import { PickBox } from './PickBox'
@@ -33,7 +34,13 @@ export function BoardNow({
   pulls: BoardPulls
   filter: string | null
 }): React.JSX.Element {
-  if (state.projects.length === 0) return <FirstRun />
+  if (state.projects.length === 0)
+    return (
+      <>
+        <FirstRun />
+        <FirstRunAgents state={state} />
+      </>
+    )
   const space = state.spaces.find(({ id }) => id === filter)
   return (
     <BoardPage>

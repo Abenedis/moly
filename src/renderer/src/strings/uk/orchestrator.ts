@@ -398,6 +398,9 @@ export const orchestrator: Pick<Translation<'uk'>, KeysOf<'orchestrator'>> = {
     firstRunBody:
       'Виберіть папку на своєму Mac, а потім скажіть агенту, що створити. Усе, що чекає на вас, з’явиться тут.',
     addProjectFolder: 'Додати папку проєкту',
+    firstRunAgents: 'Агенти на цьому комп’ютері',
+    firstRunAgentsLead:
+      'Moly запускає агентів, які є у вашому терміналі. Щоб почати, досить одного, у який ви ввійшли.',
     bulk: {
       answers: 'Буде прийнято як відповідь',
       pick: 'Вибрати «{name}» у «{worktree}», щоб відповісти кільком сесіям одразу',

@@ -672,6 +672,11 @@ export interface Space {
   jiraFilter: string | null
 }
 
+// Such a space runs agents on accounts of its own alone, never on the login of the terminal.
+export function isIsolatedSpace(space: Space): boolean {
+  return space.strictMode || space.configMode === 'own'
+}
+
 export interface SkippedLink {
   rel: string
   reason: 'missing' | 'never-shared' | 'invalid' | 'loop'
@@ -2024,6 +2029,8 @@ export interface MolyApi {
   /** Puts off the version now offered until Moly's next launch. */
   postponeCliUpdate(agent: UpdatableAgent): Promise<void>
   installCli(agent: AgentKind): Promise<void>
+  /** Looks for the CLI again on a PATH read just now; what it finds arrives as a cli-check event. */
+  refreshCli(agent: AgentKind): Promise<void>
   rememberSelection(selection: RememberedSelection): Promise<void>
   forgetOpenedChat(sessionId: string): Promise<void>
   setShortcutRecording(recording: boolean): Promise<void>

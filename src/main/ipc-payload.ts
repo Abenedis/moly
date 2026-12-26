@@ -1668,6 +1668,7 @@ const PAYLOADS: { [M in MolyMethod]: Params<Parameters<MolyApi[M]>> } = {
   updateCli: [['agent', updatableAgent]],
   postponeCliUpdate: [['agent', updatableAgent]],
   installCli: [['agent', agent]],
+  refreshCli: [['agent', agent]],
   rememberSelection: [['selection', rememberedSelection]],
   forgetOpenedChat: [['sessionId', id]],
   setShortcutRecording: [['recording', flag]],

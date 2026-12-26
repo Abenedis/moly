@@ -1036,6 +1036,9 @@ function molyHandlers({
     updateCli: async (agent) => cliUpdater?.updateNow(agent) ?? savedUpdates(),
     postponeCliUpdate: async (agent) => cliUpdater?.postpone(agent),
     installCli: (agent) => cliInstall.install(agent),
+    refreshCli: async (agent) => {
+      await cliCheck.refresh(agent)
+    },
     rememberSelection: (selection) => store.rememberSelection(selection),
     forgetOpenedChat: (sessionId) => store.forgetOpenedChat(sessionId),
     setShortcutRecording: (recording) => window.webContents.setIgnoreMenuShortcuts(recording),

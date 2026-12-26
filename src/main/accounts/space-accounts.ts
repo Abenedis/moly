@@ -6,9 +6,7 @@ import {
   type Space
 } from '../../shared/types'
 
-export function isIsolatedSpace(space: Space): boolean {
-  return space.strictMode || space.configMode === 'own'
-}
+export { isIsolatedSpace } from '../../shared/types'
 
 // Every AI account the space can start a session on: its identity and its projects' overrides.
 export function spaceAccountIds(state: AppState, space: Space): Set<string> {

@@ -2774,6 +2774,9 @@ export const en = {
     firstRunBody:
       'Pick a folder on your Mac, then tell an agent what to build. Anything that needs you shows up here.',
     addProjectFolder: 'Add a project folder',
+    firstRunAgents: 'Agents on this computer',
+    firstRunAgentsLead:
+      'Moly runs the agents your terminal can run. One signed-in agent is enough.',
     bulk: {
       answers: 'Will be taken as the answer',
       pick: 'Pick {name} in {worktree} to reply to several sessions at once',
