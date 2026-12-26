@@ -1410,6 +1410,7 @@ async function start(): Promise<void> {
         holdStarts: (agent, settled, deadlineMs) => manager.holdStarts(agent, settled, deadlineMs),
         refresh: (agent) => cliCheck.refresh(agent),
         releaseAtIdle: (agent) => manager.releaseAtIdle(agent),
+        resumeOutdated: (agent) => manager.resumeOutdated(agent),
         lockFolder: os.tmpdir(),
         publish: (status) => emit({ type: 'cli-updates', status })
       })

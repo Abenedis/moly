@@ -1084,7 +1084,15 @@ export function apply(event: MolyEvent): void {
       )
       return
     case 'session-status':
-      useMoly.setState((store) => ({ errors: sessionErrorsAfter(store.errors, event) }))
+      useMoly.setState((store) => {
+        const errors = sessionErrorsAfter(store.errors, event)
+        const { [event.sessionId]: action, ...others } = store.actionErrors
+        // The chat hides an action error that repeats the session's error, so it goes with that error.
+        const repeats = action !== undefined && action === store.errors[event.sessionId]
+        return repeats && !(event.sessionId in errors)
+          ? { errors, actionErrors: others }
+          : { errors }
+      })
       return
     case 'session-running-policy':
       useMoly.setState((store) => {

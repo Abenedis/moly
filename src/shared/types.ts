@@ -1508,7 +1508,7 @@ export type MolyEvent =
   | { type: 'lid-put-back'; putBack: LidPutBack }
   | (ChatEvent & { sessionId: string })
   | { type: 'session-patch'; sessionId: string; patch: SessionPatch }
-  | { type: 'session-status'; sessionId: string; status: SessionStatus; error?: string }
+  | { type: 'session-status'; sessionId: string; status: SessionStatus; error?: string | null }
   | { type: 'session-options'; sessionId: string; options: SessionConfigOption[] }
   | { type: 'session-activity'; sessionId: string; activity: LiveSessionActivity }
   | { type: 'session-capabilities'; sessionId: string; steering: boolean }

@@ -367,7 +367,11 @@ export class Transcript {
   }
 
   removeNotice(id: string): void {
-    const items = this.items.filter((item) => item.id !== id)
+    this.removeNotices((notice) => notice.id === id)
+  }
+
+  removeNotices(matches: (notice: Extract<ChatItem, { kind: 'notice' }>) => boolean): void {
+    const items = this.items.filter((item) => item.kind !== 'notice' || !matches(item))
     if (items.length === this.items.length) return
     this.items = items
     this.onChange({ type: 'chat-replace', items: this.snapshot() })

@@ -91,6 +91,7 @@ function updaterWith(
     holdStarts: vi.fn(),
     refresh: vi.fn(async () => {}),
     releaseAtIdle: vi.fn(),
+    resumeOutdated: vi.fn(),
     lockFolder: join(root, 'locks'),
     publish: vi.fn(),
     ...overrides
@@ -130,6 +131,7 @@ it('updates an npm-installed CLI through npm while idle and moves its sessions a
   })
   expect(deps.holdStarts).toHaveBeenCalledWith('claude', expect.any(Promise), expect.any(Number))
   expect(deps.releaseAtIdle).toHaveBeenCalledWith('claude')
+  expect(deps.resumeOutdated).toHaveBeenCalledWith('claude')
   expect(deps.refresh).toHaveBeenCalledWith('claude')
 })
 
@@ -189,6 +191,7 @@ it('records a failure when the updated CLI is still below the minimum version', 
     t('cliUpdate.belowMinimum', { version: LATEST, minimum: '9.0.0' })
   )
   expect(deps.releaseAtIdle).not.toHaveBeenCalled()
+  expect(deps.resumeOutdated).not.toHaveBeenCalled()
 })
 
 it('with auto-update off still checks and saves what it found, installing nothing', async () => {
@@ -494,6 +497,7 @@ it('updates on a click though sessions work and auto-update is off, restarting t
   })
   expect(deps.holdStarts).not.toHaveBeenCalled()
   expect(deps.releaseAtIdle).not.toHaveBeenCalled()
+  expect(deps.resumeOutdated).toHaveBeenCalledWith('claude')
   expect(deps.refresh).toHaveBeenCalledWith('claude')
 })
 
@@ -658,10 +662,21 @@ it('moves sessions off a CLI installed outside Moly once, asking no channel', as
   await updater.lookAtInstalled('claude')
 
   expect(deps.releaseAtIdle).toHaveBeenCalledExactlyOnceWith('claude')
+  expect(deps.resumeOutdated).toHaveBeenCalledExactlyOnceWith('claude')
   expect(deps.refresh).toHaveBeenCalledExactlyOnceWith('claude')
   expect(deps.publish).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ running: [] }))
   expect(store.get().cliUpdates.claude.installed).toBe('2.1.330')
   expect(npm.run).not.toHaveBeenCalled()
+})
+
+it('lets no stopped session go on with a CLI installed outside Moly that is still too old', async () => {
+  setAuto(false)
+  const { updater, deps } = updaterWith(fakeNpm().runner, { minimumVersion: () => '2.1.330' })
+  await updater.start()
+  installed = '2.1.329'
+  await updater.lookAtInstalled('claude')
+  expect(deps.releaseAtIdle).toHaveBeenCalledExactlyOnceWith('claude')
+  expect(deps.resumeOutdated).not.toHaveBeenCalled()
 })
 
 it('keeps the saved version and says nothing when the look cannot read one', async () => {

@@ -1,6 +1,7 @@
-import { t } from '../renderer/src/strings/t'
+import { t, tAround } from '../renderer/src/strings/t'
 import type {
   AccountKind,
+  AgentKind,
   CliReadErrors,
   CliUpdate,
   CliVersions,
@@ -43,6 +44,12 @@ export function cliCheckState(
 /** Both are x.y.z. */
 export function compareVersions(a: string, b: string): number {
   return a.localeCompare(b, undefined, { numeric: true })
+}
+
+/** Whether `message` says that the agent's CLI is older than Moly needs, which stops every session it starts. */
+export function saysCliTooOld(agent: AgentKind, message: string): boolean {
+  const [before, between, after] = tAround('errors.cliTooOld', ['bin', 'minimum'])
+  return message.startsWith(before + agent + between) && message.endsWith(after)
 }
 
 /** A newer version was found and is not installed. */

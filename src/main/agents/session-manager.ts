@@ -116,6 +116,7 @@ import {
   taskSessions,
   previousSessions
 } from '../../shared/sessions'
+import { saysCliTooOld } from '../../shared/cli-versions'
 import { sessionErrorsAfter } from '../../shared/session-errors'
 import { t, tEnglish, type StringKey } from '../../renderer/src/strings/t'
 import type { AgentLogTarget } from './agent-log'
@@ -721,6 +722,12 @@ export class SessionManager {
     const id = this.refusalShown.get(sessionId)
     if (id) this.runtime(sessionId).transcript.removeNotice(id)
     this.refusalShown.delete(sessionId)
+  }
+
+  // Found by its text: the chat was saved with the notice, maybe by an earlier run of Moly.
+  private clearOutdatedNotice(sessionId: string): void {
+    const { agent } = this.session(sessionId)
+    this.runtime(sessionId).transcript.removeNotices(({ text }) => saysCliTooOld(agent, text))
   }
 
   private releaseStart(sessionId: string): void {
@@ -1658,6 +1665,8 @@ export class SessionManager {
         throw error
       })
       this.deps.store.update((draft) => dropFailedTurn(draft, sessionId))
+      if (this.sessionErrors[sessionId] !== undefined)
+        this.emitStatus(sessionId, this.session(sessionId).status, null)
     })
   }
 
@@ -2293,6 +2302,36 @@ export class SessionManager {
       runtime.outdated = runtime.acp
       this.armReaper(id)
     }
+  }
+
+  // Once the agent's outdated CLI is replaced, a message that waits in a session it stopped is sent,
+  // and a session without one starts with its next message.
+  resumeOutdated(kind: AgentKind): void {
+    const stopped = this.deps.store.read(({ sessions }) =>
+      sessions
+        .filter(
+          (session) =>
+            session.agent === kind &&
+            isLiveSession(session) &&
+            saysCliTooOld(kind, this.sessionErrors[session.id] ?? '')
+        )
+        .map(({ id }) => id)
+    )
+    for (const id of stopped)
+      void this.goOnUpdated(id).catch((error: unknown) => this.reportFailure(id, error))
+  }
+
+  private async goOnUpdated(sessionId: string): Promise<void> {
+    const { failedTurn, taskId } = this.session(sessionId)
+    // The orchestrator tries its builders again itself, and knows by the error which never started.
+    const builder = this.task(taskId).builderSessionId === sessionId
+    // A message that failed before is sent again from the error card.
+    this.setStatus(sessionId, builder || failedTurn ? 'error' : 'idle', null)
+    // An update that stops the session puts its chat out of memory.
+    await this.loadChat(sessionId)
+    this.clearOutdatedNotice(sessionId)
+    this.saveDormantTranscript(sessionId)
+    if (!builder) await this.drain(sessionId)
   }
 
   // Starts of the agent wait for its update to settle, at most deadlineMs; the updater reports the
@@ -5004,6 +5043,7 @@ export class SessionManager {
       runtime.acp = acp
       this.publishRunningPolicy(sessionId)
       this.clearStartNotice(sessionId)
+      this.clearOutdatedNotice(sessionId)
       this.deps.emit({ type: 'session-capabilities', sessionId, steering: supportsSteering(acp) })
       this.showLaunch(sessionId, launched, launch, historyNotice)
       if (!runtime.turn && !options.historyOnly) {
@@ -6243,7 +6283,7 @@ export class SessionManager {
     })
   }
 
-  private setStatus(sessionId: string, status: SessionStatus, error?: string): void {
+  private setStatus(sessionId: string, status: SessionStatus, error?: string | null): void {
     if (this.session(sessionId).status === status && error === undefined) return
     this.deps.store.update((draft) => {
       applyStatus(sessionIn(draft, sessionId), status)
@@ -6256,7 +6296,7 @@ export class SessionManager {
     return (identity ? identity.ai.accountId : session.accountId) ?? defaultLimitId(session.agent)
   }
 
-  private emitStatus(sessionId: string, status: SessionStatus, error?: string): void {
+  private emitStatus(sessionId: string, status: SessionStatus, error?: string | null): void {
     if (status !== 'running')
       this.setActivity(sessionId, { turnStartedAt: undefined, retry: undefined })
     const sessions = this.deps.store.read((state) => state.sessions)

@@ -23,7 +23,8 @@ import { LocalMergeFixLine } from './LocalMergeFixLine'
 import { LimitCard } from './LimitCard'
 import { QuitWorkCard } from './QuitOffer'
 import type { AgentKind, AppState, BackgroundItem, ChatItem, Session } from '../../../shared/types'
-import { scopeKey } from '../../../shared/types'
+import { scopeKey, UPDATABLE_AGENTS } from '../../../shared/types'
+import { saysCliTooOld } from '../../../shared/cli-versions'
 import type { DaySummary } from '../../../shared/orchestrator/state'
 import { foldChat, visibleMessages } from '../chat-folds'
 import { useChatFind } from '../use-chat-find'
@@ -78,6 +79,7 @@ import { PermissionCard } from './PermissionCard'
 import { StatusGlyph } from './StatusGlyph'
 import { FailedTurnButton } from './FailedTurnButton'
 import { CliInstallThen } from './CliInstallControl'
+import { CliUpdateOffer } from './CliUpdateOffer'
 import { installFixesStart } from '../cli-install-view'
 import { currentPlatform } from '../platform'
 import { HandoverCard } from './HandoverCard'
@@ -329,7 +331,7 @@ function Chat(props: ChatViewProps): React.JSX.Element | null {
                 </div>
               )}
               {stopped && !session.limitHit && (
-                <ErrorCard key={session.id} session={session} message={stopped} />
+                <ErrorCard key={`error:${session.id}`} session={session} message={stopped} />
               )}
               <LiveActivity
                 activity={activity}
@@ -483,6 +485,9 @@ function errorTitle({ agent, acpSessionId, failedTurn }: Session): string {
 
 function ErrorCard({ session, message }: { session: Session; message: string }): React.JSX.Element {
   const path = missingFolderIn(message)
+  const outdated = UPDATABLE_AGENTS.find(
+    (agent) => agent === session.agent && saysCliTooOld(agent, message)
+  )
   return (
     <div role="alert" className="card grid gap-y-0.5 p-3">
       <h3 className="flex items-center gap-1.5 text-[13px] font-semibold">
@@ -509,6 +514,7 @@ function ErrorCard({ session, message }: { session: Session; message: string }):
           {t('chat.copyPath')}
         </button>
       )}
+      {outdated && <CliUpdateOffer agent={outdated} sessionId={session.id} />}
       <FailedTurnButton session={session} className="btn btn-primary mt-2 justify-self-start" />
       {session.acpSessionId === null && (
         <InstallToStart agent={session.agent} sessionId={session.id} error={message} />

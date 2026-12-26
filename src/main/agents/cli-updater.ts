@@ -69,6 +69,8 @@ export interface CliUpdaterDeps {
   refresh: (agent: UpdatableAgent) => Promise<unknown>
   /** Running sessions of `agent` move to the installed binary at their next idle. */
   releaseAtIdle: (agent: UpdatableAgent) => void
+  /** Sessions of `agent` that its outdated CLI stopped go on with the installed one. */
+  resumeOutdated: (agent: UpdatableAgent) => void
   /** Where the cross-run update locks live: the OS temp folder. */
   lockFolder: string
   /** The status after a check or update begins or ends, or a look finds another version. */
@@ -232,6 +234,9 @@ export class CliUpdater {
     // The new version is saved; what follows cannot make it a failure.
     try {
       if (release) this.deps.releaseAtIdle(agent)
+      const { installed } = this.saved(agent)
+      if (installed !== null && compareVersions(installed, this.deps.minimumVersion(agent)) >= 0)
+        this.deps.resumeOutdated(agent)
       await this.deps.refresh(agent)
     } catch (error) {
       console.error('Following up on the changed CLI failed', messageOf(error))
