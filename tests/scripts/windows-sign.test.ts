@@ -1,11 +1,20 @@
-import { describe, expect, it } from 'vitest'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
 import {
   CODE_SIGN_TOOL_VAR,
   esignerConfig,
   esignerSetup,
+  quoteArgFileEntry,
+  signArgFileContent,
   signArgs,
-  signed
+  signed,
+  signWithEsigner,
+  socketSigningConfig
 } from '../../scripts/windows-sign.mjs'
+import { fakeBin } from '../fixtures/fake-launchers'
+import { onMac, pathOf, systemPath } from '../fixtures/platform'
 
 const env = {
   [CODE_SIGN_TOOL_VAR]: '/tools/CodeSignTool',
@@ -40,21 +49,43 @@ describe('esignerSetup', () => {
   })
 })
 
+describe('quoteArgFileEntry', () => {
+  it('escapes backslashes and double quotes for Picocli @argfiles', () => {
+    expect(quoteArgFileEntry('-password=a\\"b c')).toBe('"-password=a\\\\\\"b c"')
+  })
+
+  it.each(['line\none', 'line\rtwo', 'nul\0byte'])('rejects %j', (value) => {
+    expect(() => quoteArgFileEntry(value)).toThrow('newlines or NUL bytes')
+  })
+})
+
+describe('signArgFileContent', () => {
+  it('encodes all eSigner values and the target path for CodeSignTool', () => {
+    expect(signArgFileContent(esignerSetup(env), 'C:\\out\\Moly.exe')).toBe(
+      [
+        'sign',
+        '"-username=signer@example.com"',
+        '"-password= pass word "',
+        '"-credential_id=cred-1"',
+        '"-totp_secret=totp-secret"',
+        '"-input_file_path=C:\\\\out\\\\Moly.exe"',
+        '-override=true'
+      ].join('\n')
+    )
+  })
+})
+
 describe('signArgs', () => {
-  it('signs the file in place with the eSigner sign-in, one argument per value', () => {
-    expect(
-      signArgs('/tools/jar/code_sign_tool-1.3.2.jar', esignerSetup(env), 'C:\\out\\Moly.exe')
-    ).toEqual([
+  it('passes CodeSignTool arguments via an @argfile with no credentials in argv', () => {
+    const args = signArgs('/tools/jar/code_sign_tool-1.3.2.jar', '/tmp/moly-sign/sign.args')
+    expect(args).toEqual([
+      '-Dfile.encoding=UTF-8',
       '-jar',
       '/tools/jar/code_sign_tool-1.3.2.jar',
-      'sign',
-      '-username=signer@example.com',
-      '-password= pass word ',
-      '-credential_id=cred-1',
-      '-totp_secret=totp-secret',
-      '-input_file_path=C:\\out\\Moly.exe',
-      '-override=true'
+      '@/tmp/moly-sign/sign.args'
     ])
+    expect(args.join(' ')).not.toContain('signer@example.com')
+    expect(args.join(' ')).not.toContain('totp-secret')
   })
 })
 
@@ -67,17 +98,51 @@ describe('signed', () => {
     { code: 1, stdout: '', stderr: '' },
     { code: 0, stdout: 'Error: invalid credentials', stderr: '' },
     { code: 0, stdout: '', stderr: 'java.lang.IllegalStateException' },
-    { code: 0, stdout: 'Missing required option: credential_id', stderr: '' }
+    { code: 0, stdout: 'Missing required option: credential_id', stderr: '' },
+    { code: 0, stdout: 'This code object cannot be signed using eSigner', stderr: '' }
   ])('takes $code / $stdout$stderr as a failure', (result) => {
     expect(signed(result)).toBe(false)
   })
 })
 
-describe('esignerConfig', () => {
+describe('signWithEsigner', () => {
+  // Node starts no .cmd launcher, which is what fakeBin writes on Windows.
+  it.runIf(onMac)('runs CodeSignTool in a private folder that takes its log away', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'moly-sign-test-'))
+    try {
+      mkdirSync(join(dir, 'tool', 'jar'), { recursive: true })
+      writeFileSync(join(dir, 'tool', 'jar', 'code_sign_tool-1.3.2.jar'), '')
+      const java = join(dir, 'java.mjs')
+      const ranIn = join(dir, 'ran-in')
+      writeFileSync(
+        java,
+        `import { writeFileSync } from 'node:fs'\nwriteFileSync(${JSON.stringify(ranIn)}, process.cwd())\n`
+      )
+      vi.stubEnv('PATH', pathOf(await fakeBin(join(dir, 'bin'), { java }), systemPath()))
+      vi.spyOn(console, 'log').mockImplementation(() => {})
+      await signWithEsigner(
+        join(dir, 'Moly.exe'),
+        esignerSetup({ ...env, [CODE_SIGN_TOOL_VAR]: join(dir, 'tool') })
+      )
+      expect(existsSync(readFileSync(ranIn, 'utf8'))).toBe(false)
+    } finally {
+      vi.unstubAllEnvs()
+      vi.restoreAllMocks()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('esignerConfig and socketSigningConfig', () => {
   it('forces signing with one SHA-256 signature per file', () => {
-    const config = esignerConfig(esignerSetup(env))
-    expect(config.forceCodeSigning).toBe(true)
-    expect(config.win?.signtoolOptions?.signingHashAlgorithms).toEqual(['sha256'])
-    expect(typeof config.win?.signtoolOptions?.sign).toBe('function')
+    const direct = esignerConfig(esignerSetup(env))
+    expect(direct.forceCodeSigning).toBe(true)
+    expect(direct.win?.signtoolOptions?.signingHashAlgorithms).toEqual(['sha256'])
+    expect(typeof direct.win?.signtoolOptions?.sign).toBe('function')
+
+    const socket = socketSigningConfig('/tmp/sign.sock')
+    expect(socket.forceCodeSigning).toBe(true)
+    expect(socket.win?.signtoolOptions?.signingHashAlgorithms).toEqual(['sha256'])
+    expect(typeof socket.win?.signtoolOptions?.sign).toBe('function')
   })
 })
