@@ -1150,8 +1150,13 @@ export const errorsAndIntegrations: Pick<Translation<'fr'>, KeysOf<'errors-and-i
     freezeInvalid: 'Choisissez un espace et une période qui ne sont pas encore passés.',
     dataNewer:
       'Cette version de Moly est plus ancienne que vos données. Quittez-la et ouvrez celle qui est installée.',
+    stateRestored:
+      'Moly n’a pas pu lire son état enregistré et a repris sa sauvegarde du {time}. Les modifications suivantes sont perdues.',
     stateRecovered:
-      'L’état enregistré était illisible et a été déplacé vers {path}. Moly est repartie de zéro.',
+      'Moly n’a pu lire ni son état enregistré ni aucune sauvegarde ; elle est repartie de zéro.',
+    stateDamagedFile: 'Le fichier illisible se trouve dans {path}.',
+    stateFilesKept:
+      'Les fichiers que Moly ne peut plus rattacher à une session ou à un espace ont été conservés, et le nettoyage automatique a été désactivé.',
     startupFailed: 'Moly n’a pas pu démarrer',
     quitStateNotSaved: 'Moly n’a pas pu enregistrer l’état de ses sessions en quittant',
     windowPlaceNotSaved:

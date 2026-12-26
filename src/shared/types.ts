@@ -1276,9 +1276,19 @@ export interface RanRelease {
   updatedFrom: string | null
 }
 
+export const SWEPT_AREAS = ['partitions', 'checks', 'media', 'images'] as const
+export type SweptArea = (typeof SWEPT_AREAS)[number]
+
+// Set once a damaged state file was recovered: what each sweep found unlisted on its first run
+// since, which no sweep deletes.
+export interface StateRecovery {
+  kept: Partial<Record<SweptArea, string[]>>
+}
+
 export interface AppState {
   // Written by Soft quit and Quit now, read once by the next launch.
   closedByQuit?: boolean
+  recovery?: StateRecovery
   agentProcesses: AgentProcess[]
   version: 2
   mcpServers: McpServerConfig[]

@@ -6254,8 +6254,12 @@ export const en = {
     freezeElsewhere: 'This account is frozen in another space. Unfreeze it first.',
     freezeInvalid: 'Choose a space and a period that have not passed yet.',
     dataNewer: 'This Moly is older than your data. Quit it and open the installed one.',
-    stateRecovered:
-      'The saved state could not be read and was moved to {path}. Moly started fresh.',
+    stateRestored:
+      'Moly could not read its saved state, so it went back to its backup from {time}. Changes made after that are missing.',
+    stateRecovered: 'Moly could not read its saved state or any backup of it, so it started fresh.',
+    stateDamagedFile: 'The unreadable file is at {path}.',
+    stateFilesKept:
+      'Files that Moly can no longer match to a session or space were kept, and automatic cleanup was turned off.',
     startupFailed: 'Moly could not start',
     quitStateNotSaved: 'Moly could not save the state of its sessions while quitting',
     windowPlaceNotSaved: 'Moly could not save the size and place of its window: {detail}'

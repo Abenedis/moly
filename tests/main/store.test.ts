@@ -1400,7 +1400,7 @@ describe('StateStore', () => {
     expect(store.get()).toEqual(updated)
     await store.flush()
     expect(createStore(filePath).get()).toEqual(updated)
-    expect(readdirSync(join(directory, 'data'))).toEqual(['state.json'])
+    expect(readdirSync(join(directory, 'data'))).toEqual(['state.json', 'state.json.backup-1'])
     expect(statSync(filePath).mode & 0o777).toBe(0o600)
   })
 
@@ -1462,13 +1462,17 @@ describe('StateStore', () => {
     expect(JSON.parse(readFileSync(filePath, 'utf8')).settings).not.toHaveProperty('openTabs')
   })
 
-  it('moves a corrupt file aside and loads and writes defaults', () => {
+  it.each([null, {}, { kept: { media: [1] } }])('rejects a malformed recovery %j', (recovery) => {
+    expect(parseState(JSON.stringify({ ...defaultState(), recovery }))).toBeNull()
+  })
+
+  it('keeps a copy of a corrupt file and loads and writes defaults', () => {
     createStore(filePath)
     writeFileSync(filePath, '{oops')
     vi.spyOn(Date, 'now').mockReturnValue(1794096000000)
     const store = createStore(filePath)
     const state = store.get()
-    expect(state).toEqual({ ...defaultState(), spaces: state.spaces })
+    expect(state).toEqual({ ...defaultState(), spaces: state.spaces, recovery: { kept: {} } })
     expect(readFileSync(`${filePath}.corrupt-1794096000000`, 'utf8')).toBe('{oops')
     expect(JSON.parse(readFileSync(filePath, 'utf8'))).toEqual(stamped(state))
     expect(store.recoveredFrom).toBe(`${filePath}.corrupt-1794096000000`)

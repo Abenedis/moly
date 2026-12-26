@@ -267,7 +267,7 @@ async function git(cwd: string, ...args: string[]): Promise<void> {
 
 function openStore(): void {
   store = new StateStore(join(root, 'state.json'))
-  images.sweep(store.get())
+  images.sweep(store.get(), (names) => names)
   store.onChange((state) => images.track(state))
   store.onSaved((state) => {
     imagesCollected = images.collect(state)

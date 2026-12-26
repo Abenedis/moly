@@ -1119,7 +1119,13 @@ export const errorsAndIntegrations: Pick<Translation<'es'>, KeysOf<'errors-and-i
     freezeElsewhere: 'Esta cuenta está congelada en otro espacio. Descongélala primero.',
     freezeInvalid: 'Elige un espacio y un periodo que aún no hayan pasado.',
     dataNewer: 'Esta Moly es más antigua que tus datos. Ciérrala y abre la instalada.',
-    stateRecovered: 'No se pudo leer el estado guardado y se movió a {path}. Moly empezó de cero.',
+    stateRestored:
+      'Moly no pudo leer su estado guardado y volvió a su copia de seguridad del {time}. Faltan los cambios posteriores.',
+    stateRecovered:
+      'Moly no pudo leer su estado guardado ni ninguna copia de seguridad, así que empezó de cero.',
+    stateDamagedFile: 'El archivo ilegible está en {path}.',
+    stateFilesKept:
+      'Se conservaron los archivos que Moly ya no puede asociar a una sesión o un espacio, y se desactivó la limpieza automática.',
     startupFailed: 'Moly no pudo iniciarse',
     quitStateNotSaved: 'Moly no pudo guardar el estado de sus sesiones al cerrarse',
     windowPlaceNotSaved: 'Moly no pudo guardar el tamaño y la posición de su ventana: {detail}'

@@ -216,6 +216,7 @@ import { StartupQuit } from './startup-quit'
 import { showBoxOrLog } from './report-box'
 import { cleanRetiredSecret } from './retired-integration'
 import { StateStore } from './store'
+import { deletable, recoveryNotice } from './state-recovery'
 import { sweepSpacePartitions } from './space-partitions'
 import { systemLocale } from './system-locale'
 import {
@@ -1151,7 +1152,7 @@ async function start(): Promise<void> {
   }, TICKET_POLL_MS)
   // Before the tools exist, so the sweep never deletes the temporary file of a report being saved.
   await manager.checks
-    .sweep(store.get().sessions)
+    .sweep(store.get().sessions, (names) => deletable(store, 'checks', names))
     .catch((error: unknown) => console.error('Sweeping checks files failed', error))
   void manager
     .indexConversations()
@@ -1306,7 +1307,9 @@ async function start(): Promise<void> {
     sessionExists: (id) => store.get().sessions.some((session) => session.id === id)
   })
   protocol.handle(MEDIA_SCHEME, (request) => media.serve(request))
-  void media.sweep(new Set(store.get().sessions.map(({ id }) => id)))
+  void media.sweep(new Set(store.get().sessions.map(({ id }) => id)), (names) =>
+    deletable(store, 'media', names)
+  )
   const stopMediaRemoval = manager.onRemoved((ids) => void media.forget(ids))
   const pullRequests = new PullRequestWatcher({
     state: () => store.get(),
@@ -2119,7 +2122,7 @@ async function start(): Promise<void> {
     }
   }
 
-  images.sweep(store.get())
+  images.sweep(store.get(), (names) => deletable(store, 'images', names))
   store.onSaved((state) => void images.collect(state))
   const reconcile = stateReconciler(store.get(), {
     limits,
@@ -2286,12 +2289,8 @@ async function start(): Promise<void> {
   }
   limits.start()
   freezeExpiry.reconcile()
-  if (store.recoveredFrom) {
-    await showBoxOrLog(
-      { type: 'warning', message: t('errors.stateRecovered', { path: store.recoveredFrom }) },
-      hidden
-    )
-  }
+  const recovered = recoveryNotice(store)
+  if (recovered) await showBoxOrLog({ type: 'warning', ...recovered }, hidden)
   // Read before resumeAfterLaunch clears it.
   const closedByQuit = store.get().closedByQuit === true
   // After the resume, failed or not: a fix no turn will end must still show its bar. Saved only
