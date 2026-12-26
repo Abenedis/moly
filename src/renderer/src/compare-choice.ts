@@ -1,6 +1,6 @@
 import { MIN_COMPARED, type ComparedAgent } from '../../shared/comparison'
 import {
-  bestAccount,
+  chooseAccount,
   startAccounts,
   startFrozen,
   type AccountOption
@@ -18,7 +18,7 @@ import { t } from './strings/t'
 export interface AgentChoice {
   agent: AgentKind
   accounts: AccountOption[]
-  // The unfrozen account with the most left; none means the agent cannot start.
+  // The account a session would start on; none means the agent cannot start.
   best: string | undefined
   reason: string | null
 }
@@ -32,10 +32,11 @@ export function agentChoice(
 ): AgentChoice {
   const accounts = startAccounts(state, projectId, agent)
   const free = accounts.filter(({ id }) => !startFrozen(state, projectId, id, now))
-  const best = bestAccount(
+  const best = chooseAccount(
     free.map(({ id }) => id),
     limits,
-    now
+    now,
+    state.settings.switching.thresholdPct
   )
   const reason = accounts.length === 0 ? 'newTask.noAccount' : 'limits.freeze.allFrozen'
   return {
