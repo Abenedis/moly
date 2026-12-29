@@ -660,3 +660,26 @@ it('an archived session stays paused when its limit resets', async () => {
   expect(store.get().pendingPrompts).toEqual([])
   expect(ControlledAgent.instances).toHaveLength(count)
 })
+
+it('carries prompts waiting on a limit to the other agent in the same order', async () => {
+  await writeFile(join(root, 'A', 'fake-limit'), String((now + 3_600_000) / 1000))
+  const gate = ControlledAgent.hold('prompt')
+  const done = ended()
+  const first = manager.sendPrompt('s', 'refactor')
+  await gate.reached.promise
+  await manager.sendPrompt('s', 'first waiting')
+  await manager.sendPrompt('s', 'second waiting')
+  gate.release.resolve()
+  await first
+  await done
+  await manager.transition('s', async () => {})
+  const next = await manager.transferToVendor('s', 'codex')
+  await vi.waitFor(async () => {
+    const chat = texts(await manager.openSession(next.id))
+    expect(chat.filter((text) => /^echo: \w+ waiting$/.test(text))).toEqual([
+      'echo: first waiting',
+      'echo: second waiting'
+    ])
+  })
+  expect(store.get().pendingPrompts.filter((p) => p.sessionId === 's')).toEqual([])
+})
