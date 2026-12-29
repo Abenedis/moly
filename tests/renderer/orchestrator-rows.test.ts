@@ -289,12 +289,12 @@ describe('orchestratorRows', () => {
 
   it('counts the finished checks of a task from its builder session work', () => {
     const molyTasks = [{ ...molyTask('m', 'p'), builderSessionId: 's' }]
-    const sessions = [sessionOf('s', { work: workOf([workItem()]) })]
+    const sessions = new Map([['s', sessionOf('s', { work: workOf([workItem()]) })]])
     const state = orchestrator([
       task({ id: 'check', molyTaskId: 'm', step: 'checking' }),
       task({ id: 'build', molyTaskId: 'm' })
     ])
-    const rows = orchestratorRows(state, builderWorks({ tasks: molyTasks, sessions }), NOW)
+    const rows = orchestratorRows(state, builderWorks(molyTasks, sessions), NOW)
     expect(rows.tasks.map(({ id, checks }) => [id, checks])).toEqual([
       ['check', { done: 2, total: 5 }],
       ['build', null]
@@ -304,9 +304,9 @@ describe('orchestratorRows', () => {
   it('counts the checks of the latest round only', () => {
     const molyTasks = [{ ...molyTask('m', 'p'), builderSessionId: 's' }]
     const work = workOf([doneItem(), workItem({ id: 'W2' })])
-    const sessions = [sessionOf('s', { work })]
+    const sessions = new Map([['s', sessionOf('s', { work })]])
     const state = orchestrator([task({ id: 'check', molyTaskId: 'm', step: 'checking' })])
-    const rows = orchestratorRows(state, builderWorks({ tasks: molyTasks, sessions }), NOW)
+    const rows = orchestratorRows(state, builderWorks(molyTasks, sessions), NOW)
     expect(rows.tasks.map(({ checks }) => checks)).toEqual([{ done: 2, total: 5 }])
   })
 

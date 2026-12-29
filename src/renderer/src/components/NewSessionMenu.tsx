@@ -74,7 +74,8 @@ export function NewSessionMenu(props: {
     return () => document.removeEventListener('keydown', onKey)
   }, [open])
   if (!state) return <></>
-  const handed = handOverCandidate(state.sessions, props.task.id, openId)
+  const handed =
+    open && props.canHandOver && handOverCandidate(state.sessions, props.task.id, openId)
   return (
     <div ref={ref} className={`new-session-anchor ${props.className}`}>
       <button

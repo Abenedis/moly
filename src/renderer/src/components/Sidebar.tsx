@@ -43,7 +43,13 @@ import {
   type ComparisonMember,
   type MemberWord
 } from '../../../shared/comparison'
-import { pastTaskSessions, continuedTo, removalUnfinished } from '../../../shared/sessions'
+import {
+  pastTaskSessions,
+  continuedTo,
+  removalUnfinished,
+  sidebarSessions,
+  type SidebarSessions
+} from '../../../shared/sessions'
 import { pauseText } from '../limits'
 import { SpaceMark } from './SpaceMark'
 import { useCopyFeedback } from '../hooks'
@@ -116,7 +122,8 @@ export function Sidebar({ state }: { state: AppState }): React.JSX.Element {
   const onBoard = useMoly(isBoardSelected)
   const orchestrators = useMoly((store) => store.orchestrators)
   const claimed = useMemo(() => claimedTaskIds(Object.values(orchestrators)), [orchestrators])
-  const works = useMemo(() => builderWorks(state), [state])
+  const sessions = useMemo(() => sidebarSessions(state.sessions), [state.sessions])
+  const works = useMemo(() => builderWorks(state.tasks, sessions.byId), [state.tasks, sessions])
   const { ref: swipeRef, moving } = useSidebarSwipe(state, onBoard ? undefined : space?.id)
   const projects = sidebarItems(state.projects.filter((project) => project.spaceId === space?.id))
   const [removing, setRemoving] = useState<string | null>(null)
@@ -150,11 +157,13 @@ export function Sidebar({ state }: { state: AppState }): React.JSX.Element {
   const requests = useMoly((store) => store.requests)
   const quickReplies = useMoly((store) => store.quickReplies)
   const selectedSessionId = useMoly((store) => store.selectedSessionId)
-  const selectedTaskId = state.sessions.find(({ id }) => id === selectedSessionId)?.taskId
+  const selectedTaskId = selectedSessionId
+    ? sessions.byId.get(selectedSessionId)?.taskId
+    : undefined
   const viewedProjectId = state.tasks.find(({ id }) => id === selectedTaskId)?.projectId ?? null
   const spaces = sidebarItems(state.spaces).map((item) => ({
     item,
-    status: spaceAttention(state, requests, quickReplies, item.id, background)
+    status: spaceAttention(state, requests, quickReplies, item.id, background, sessions.bySpawner)
   }))
   const waiting = spaces.filter(({ status }) => needsAttention(status)).length
 
@@ -323,6 +332,7 @@ export function Sidebar({ state }: { state: AppState }): React.JSX.Element {
                       key={project.id}
                       project={project}
                       claimed={claimed}
+                      sessions={sessions}
                       works={works}
                       viewedProjectId={viewedProjectId}
                       viewedTaskId={selectedTaskId ?? null}
@@ -346,6 +356,7 @@ export function Sidebar({ state }: { state: AppState }): React.JSX.Element {
 }
 
 interface TreeProps {
+  sessions: SidebarSessions
   onRemove: (id: string) => void
   onDelete: (target: DeletionTarget) => void
   state: AppState
@@ -470,15 +481,8 @@ function ProjectTree({
           projectId={project.id}
           rows={rows}
           working={orchestratorWorking(orchestrators[project.id])}
-          talking={tree.state.sessions.some(
-            (session) =>
-              session.id === tree.selectedSessionId &&
-              tree.state.tasks.some(
-                (task) =>
-                  task.id === session.taskId &&
-                  task.projectId === project.id &&
-                  task.orchestratorHome
-              )
+          talking={projectTasks.some(
+            (task) => task.id === tree.viewedTaskId && task.orchestratorHome
           )}
         />
         {rows.tasks.map(ledRow)}
@@ -707,7 +711,11 @@ function ComparisonTree({
       <ul>
         {members.map((member) => {
           const task = tree.state.tasks.find(({ id }) => id === member.taskId)
-          const word = wordOf(tree.state, comparison, member, { requests, quickReplies })
+          const sessions = member.taskId ? (tree.sessions.byTask.get(member.taskId) ?? []) : []
+          const word = wordOf({ ...tree.state, sessions }, comparison, member, {
+            requests,
+            quickReplies
+          })
           return task ? (
             <TaskTree key={member.agent} task={task} compared={{ member, word }} {...tree} />
           ) : (
@@ -728,6 +736,7 @@ function ComparisonTree({
 
 function TaskTree({
   task,
+  sessions,
   led,
   compared,
   state,
@@ -744,7 +753,7 @@ function TaskTree({
   const rowRef = useRef<HTMLDivElement>(null)
   const ports = useMoly((store) => store.devServers[task.id])
   const word = led && t(`orchestrator.word.${led.word}`)
-  const builder = state.sessions.find(({ id }) => id === task.builderSessionId)
+  const builder = task.builderSessionId && sessions.byId.get(task.builderSessionId)
   const leader = led && state.projects.find(({ id }) => id === led.orchestratorProjectId)
   const foreign = led && led.orchestratorProjectId !== task.projectId
   const [chevronOpen, setChevronOpen] = useState(false)
@@ -758,10 +767,12 @@ function TaskTree({
   const nested = compared !== undefined || (led && !foreign)
   const folds = led || compared
   const sessionsShown = !folds || holdsSelected || chevronOpen
-  const hasSessions = state.sessions.some(({ taskId }) => taskId === task.id)
-  const liveSessions = sidebarItems(state.sessions).filter(
-    (session) => session.taskId === task.id && isLiveSession(session, { includeRemoving: true })
-  )
+  const taskSessions = sessions.byTask.get(task.id) ?? []
+  const liveSessions = sessionsShown
+    ? sidebarItems(
+        taskSessions.filter((session) => isLiveSession(session, { includeRemoving: true }))
+      )
+    : []
   return (
     <li {...drag({ kind: 'tasks', id: task.id })}>
       {scheduling &&
@@ -771,7 +782,7 @@ function TaskTree({
           document.body
         )}
       <div ref={rowRef} className={`side-row group relative ${nested ? 'h-[26px] pl-10' : 'pl-6'}`}>
-        {folds && !holdsSelected && hasSessions && (
+        {folds && !holdsSelected && taskSessions.length > 0 && (
           <button
             type="button"
             className={`absolute ${foreign ? 'left-0' : 'left-4'} z-[1] flex size-6 items-center justify-center text-muted`}
@@ -892,12 +903,13 @@ function TaskTree({
               key={session.id}
               onRemove={onRemove}
               session={session}
+              sessions={sessions}
               selected={session.id === selectedSessionId}
             />
           ))}
           <SessionGroup
             taskId={task.id}
-            allSessions={state.sessions}
+            sessions={sessions}
             onRemove={onRemove}
             selectedSessionId={selectedSessionId}
           />
@@ -934,25 +946,24 @@ function CopyMenuItem({ value, label }: { value: string; label: string }): React
 
 function SessionGroup({
   taskId,
-  allSessions,
+  sessions,
   selectedSessionId,
   onRemove
-}: Pick<TreeProps, 'selectedSessionId' | 'onRemove'> & {
+}: Pick<TreeProps, 'selectedSessionId' | 'onRemove' | 'sessions'> & {
   taskId: string
-  allSessions: Session[]
 }): React.JSX.Element | null {
   const expanded = useMoly(
     (store) => store.state?.settings.expandedPreviousSessions.includes(taskId) ?? false
   )
   const [clearing, setClearing] = useState(false)
-  const sessions = pastTaskSessions(allSessions, taskId)
-  const clearableCount = sessions.filter((session) => !session.removing).length
-  const selectedPastId = sessions.find((session) => session.id === selectedSessionId)?.id
+  const past = pastTaskSessions(sessions, taskId)
+  const clearableCount = past.filter((session) => !session.removing).length
+  const selectedPastId = past.find((session) => session.id === selectedSessionId)?.id
   useEffect(() => {
     if (selectedPastId) setPreviousSessionsExpanded(taskId, true)
   }, [selectedPastId, taskId])
   const open = expanded
-  if (sessions.length === 0) return null
+  if (past.length === 0) return null
   return (
     <li>
       {clearing && (
@@ -963,7 +974,7 @@ function SessionGroup({
         />
       )}
       <Disclosure
-        label={t('sidebar.previousSessions', { count: sessions.length })}
+        label={t('sidebar.previousSessions', { count: past.length })}
         action={
           clearableCount > 0 && (
             <button
@@ -982,12 +993,13 @@ function SessionGroup({
         buttonClassName="side-row row h-[26px] w-[calc(100%-16px)] pl-[42px] text-xs text-muted"
       >
         <ul>
-          {sessions.map((session) => (
+          {past.map((session) => (
             <SessionNode
               key={session.id}
               onRemove={onRemove}
               session={session}
-              continuedTo={continuedTo(allSessions, session)}
+              sessions={sessions}
+              continuedTo={continuedTo(sessions, session)}
               selected={session.id === selectedSessionId}
             />
           ))}
@@ -999,24 +1011,24 @@ function SessionGroup({
 
 function SessionNode(props: {
   onRemove: (id: string) => void
+  sessions: SidebarSessions
   session: Session
   continuedTo?: string
   selected: boolean
 }): React.JSX.Element {
   const drag = useContext(SidebarDragContext)
-  const { session } = props
+  const { session, sessions } = props
   const driving = useMoly((store) => store.previews[session.id]?.driven ?? false)
   const driven = driving ? t('preview.driven', { label: session.name }) : null
   const rowRef = useRef<HTMLLIElement>(null)
   const name = agentName(session.agent)
-  const state = useMoly((store) => store.state)
   const error = useMoly((store) => store.errors[session.id])
   const chats = useMoly((store) => store.chats[session.id])
   const auto = useMoly((store) => store.state?.settings.switching.autoContinueAtReset)
   const starting = useMoly((store) => Boolean(store.liveActivities[session.id]?.startingSince))
   const mark = useMoly(
     useShallow((store) =>
-      sessionMark(session, store.state?.sessions ?? [], {
+      sessionMark(session, sessions.bySpawner.get(session.id) ?? [], {
         requests: store.requests,
         quickReplies: store.quickReplies,
         background: store.background
@@ -1037,7 +1049,7 @@ function SessionNode(props: {
   const glyph = session.archivedAt ? 'idle' : sessionGlyph(shown)
   // Only the open session's name is a rename target; elsewhere a click on the row opens it.
   const renamable = props.selected && isLiveSession(session, { includeRemoving: true })
-  const spawner = state?.sessions.find(({ id }) => id === session.spawnedBySessionId)
+  const spawner = session.spawnedBySessionId && sessions.byId.get(session.spawnedBySessionId)
   const reason =
     session.status === 'queued'
       ? chats?.findLast(
@@ -1062,7 +1074,7 @@ function SessionNode(props: {
               : reason?.kind === 'notice'
                 ? reason.text
                 : t('execution.queued')),
-          spawner && state && t('execution.spawnedBy', { label: spawner.name }),
+          spawner && t('execution.spawnedBy', { label: spawner.name }),
           session.pausedUntil && auto !== undefined && pauseText(session.pausedUntil, auto)
         ]
           .filter(Boolean)

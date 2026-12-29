@@ -5,7 +5,7 @@ import {
   type OrchestratorTask
 } from '../../shared/orchestrator/state'
 import { goalName } from '../../shared/orchestrator/goal-identity'
-import type { AppState, SessionWork, Task } from '../../shared/types'
+import type { Session, SessionWork, Task } from '../../shared/types'
 import { waitsForAccept } from '../../shared/orchestrator/merging'
 import { byGoal } from '../../shared/orchestrator/queue'
 import { isOnHold, onHoldGoalIds } from '../../shared/orchestrator/hold'
@@ -98,10 +98,9 @@ export function goalHeadline(goal: OrchestratorGoal): { key: string | null; head
   return { key, headline: goal.plainSummary?.line ?? title }
 }
 
-export function builderWorks(state: Pick<AppState, 'tasks' | 'sessions'>): BuilderWorks {
-  const sessions = new Map(state.sessions.map((session) => [session.id, session]))
+export function builderWorks(tasks: Task[], sessions: ReadonlyMap<string, Session>): BuilderWorks {
   const works = new Map<string, SessionWork>()
-  for (const task of state.tasks) {
+  for (const task of tasks) {
     const work = task.builderSessionId && sessions.get(task.builderSessionId)?.work
     if (work) works.set(task.id, work)
   }

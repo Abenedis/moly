@@ -1,6 +1,7 @@
 import { t } from '../../src/renderer/src/strings/t'
 import { expect, it, vi } from 'vitest'
 import { defaultState } from '../../src/main/store'
+import { sidebarSessions } from '../../src/shared/sessions'
 import type { AppState, PermissionRequest, QuickReplyState, Session } from '../../src/shared/types'
 import { sessionOf, taskOf } from '../fixtures/session'
 import {
@@ -451,13 +452,14 @@ it('space attention combines projects, preferring requests and ignoring archived
     task.id === 'asking' ? { ...task, projectId: 'second' } : task
   )
   const spaceId = state.spaces[0].id
-  expect(spaceAttention(state, [request('asking')], {}, spaceId, {})).toBe('waiting')
-  expect(spaceAttention(state, [], {}, spaceId, {})).toBe('error')
-  expect(spaceAttention(state, [request('asking')], {}, 'other', {})).toBeNull()
+  const { bySpawner } = sidebarSessions(state.sessions)
+  expect(spaceAttention(state, [request('asking')], {}, spaceId, {}, bySpawner)).toBe('waiting')
+  expect(spaceAttention(state, [], {}, spaceId, {}, bySpawner)).toBe('error')
+  expect(spaceAttention(state, [request('asking')], {}, 'other', {}, bySpawner)).toBeNull()
   state.sessions.forEach((session) => {
     session.archivedAt = now.toISOString()
   })
-  expect(spaceAttention(state, [request('asking')], {}, spaceId, {})).toBeNull()
+  expect(spaceAttention(state, [request('asking')], {}, spaceId, {}, bySpawner)).toBeNull()
 })
 
 it('keeps the unanswered item in Needs you while the session works on another task', () => {
@@ -484,7 +486,8 @@ it('keeps the unanswered item in Needs you while the session works on another ta
     lastLine: 'Choose blue or green'
   })
   expect(projectAttention(state, [], {}, state.projects[0].id)).toBe('waiting')
-  expect(spaceAttention(state, [], {}, state.spaces[0].id, {})).toBe('waiting')
+  const { bySpawner } = sidebarSessions(state.sessions)
+  expect(spaceAttention(state, [], {}, state.spaces[0].id, {}, bySpawner)).toBe('waiting')
   delete session.operatorWait
   expect(boardModel(state, live).needsYou).toEqual([])
 })
@@ -504,7 +507,8 @@ it('a generated text question shows in Needs you with its question, until its re
   expect(asked.lanes[0]?.cards[0]).toMatchObject({ needsYou: true, lastLine: 'Which colour?' })
   expect(sessionNeedsYou(state.sessions[0] as Session, [], quickReplies)).toBe(true)
   expect(projectAttention(state, [], quickReplies, 'project')).toBe('waiting')
-  expect(spaceAttention(state, [], quickReplies, state.spaces[0].id, {})).toBe('waiting')
+  const { bySpawner } = sidebarSessions(state.sessions)
+  expect(spaceAttention(state, [], quickReplies, state.spaces[0].id, {}, bySpawner)).toBe('waiting')
   expect(
     sessionMark(state.sessions[0] as Session, state.sessions, { ...live, quickReplies }).needsYou
   ).toBe(true)

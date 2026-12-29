@@ -129,6 +129,74 @@ it.each(['spaces', 'projects', 'tasks', 'sessions'] as const)('renders saved %s 
   expect(ids.indexOf(second.id)).toBeLessThan(ids.indexOf(first.id))
 })
 
+it('keeps tied and unordered sessions stable and updates task rows when sessions change', () => {
+  const { state, row, rerender } = setup()
+  const ids = (task: string): (string | undefined)[] =>
+    [...row(task).querySelectorAll<HTMLElement>('[data-sidebar-id]')].map(
+      (el) => el.dataset.sidebarId
+    )
+  const next = {
+    ...state,
+    sessions: [
+      ...state.sessions,
+      sessionOf('pending', { taskId: 'a', sidebarOrder: 0, removing: true }),
+      sessionOf('tied', { taskId: 'a', sidebarOrder: 0 }),
+      sessionOf('old', { taskId: 'a', supersededBy: 'z' })
+    ]
+  }
+  act(() => useMoly.setState({ state: next }))
+  rerender(createElement(Sidebar, { state: next }))
+  expect(ids('a')).toEqual(['pending', 'tied', 'x', 'y'])
+  expect(ids('b')).toEqual(['z'])
+  const sessions = [
+    sessionOf('x', { taskId: 'b' }),
+    sessionOf('z', { taskId: 'b', sidebarOrder: 0 })
+  ]
+  const updated = { ...next, sessions }
+  act(() => useMoly.setState({ state: updated }))
+  rerender(createElement(Sidebar, { state: updated }))
+  expect(ids('a')).toEqual([])
+  expect(ids('b')).toEqual(['z', 'x'])
+  expect(row('a').textContent).not.toContain('Archived sessions')
+})
+
+it('does not scan all sessions more often with more task rows', () => {
+  const { state, rerender } = setup()
+  const scans = (count: number): number[] => {
+    const tasks = Array.from({ length: count }, (_, i) =>
+      taskOf(String(i), { projectId: state.projects[0].id })
+    )
+    const sessions = tasks.map(({ id }) => sessionOf('session-' + id, { taskId: id }))
+    const next = { ...state, tasks, sessions }
+    act(() => useMoly.setState({ state: next }))
+    const spies = [
+      vi.spyOn(sessions, 'filter'),
+      vi.spyOn(sessions, 'map'),
+      vi.spyOn(sessions, 'find')
+    ]
+    rerender(createElement(Sidebar, { state: next }))
+    return spies.map((spy) => spy.mock.calls.length)
+  }
+  expect(scans(10)).toEqual(scans(2))
+})
+
+it('tracks a helper spawned in a different task', () => {
+  const { state, row, rerender } = setup()
+  const next = {
+    ...state,
+    sessions: [
+      sessionOf('x', { taskId: 'a', name: 'Parent' }),
+      sessionOf('z', { taskId: 'b', spawnedBySessionId: 'x', status: 'running' })
+    ]
+  }
+  act(() => useMoly.setState({ state: next }))
+  rerender(createElement(Sidebar, { state: next }))
+  expect(row('x').querySelector('svg[role="img"] title')?.textContent).toBe(
+    '1 background task running'
+  )
+  expect(row('z').title).toBe('spawned by Parent')
+})
+
 it('shows failures from reorder IPC and clears the landing line', async () => {
   const { row, reorderSidebar } = setup()
   reorderSidebar.mockRejectedValueOnce(new Error('Cannot save order'))
