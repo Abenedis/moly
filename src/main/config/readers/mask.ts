@@ -44,7 +44,7 @@ const URL_USERINFO = /\b([a-z][\w+.-]{0,31}:\/\/)([^/?#@:\s"'<>]*:)?[^/?#\s"'<>]
 const QUERY_OR_FRAGMENT = /[?#][^?#\s"'<>]*/g
 const BEARER = /\b(bearer)([ \t]+)([^\s"';&|]+)/gi
 const TOKEN_SHAPE =
-  /\b(?:(?:sk-|ghp_|gho_|github_pat_|xox[abpr]-|lin_api_|xai-)[\w-]{6,}|npm_[A-Za-z0-9]{36}|AKIA[0-9A-Z]{16}\b)/g
+  /\b(?:(?:sk-|gh[pousr]_|github_pat_|xox[abpr]-|lin_(?:api|oauth)_|xai-)[\w-]{6,}|npm_[A-Za-z0-9]{36}|AKIA[0-9A-Z]{16}\b)/g
 const DOTTED_RUN = /[\w-]+(?:\.[\w-]+)*/g
 const JWT_START = /\beyJ/
 
