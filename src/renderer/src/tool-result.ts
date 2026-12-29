@@ -19,7 +19,8 @@ type FoundImage = NonNullable<ReturnType<typeof imageItem>>
 
 // A tool that returns its MCP result as text.
 function jsonItems(text: string): unknown[] | null {
-  if (!text.startsWith('{') && !text.startsWith('[')) return null
+  const trimmed = text.trimStart()
+  if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) return null
   let parsed: unknown
   try {
     parsed = JSON.parse(text)
