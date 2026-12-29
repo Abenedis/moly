@@ -22,7 +22,13 @@ import { branchTip, gitFailureReason } from '../git'
 import { sentFixPrompt } from './flow'
 import { mergeFiles, rebuildReady, removeWorktreeAndBranch } from './local-merge'
 import type { Orchestrators } from './orchestrators'
-import { catchUpTarget, fetchTarget, pushCommit, type PullRequestGh } from './pull-request'
+import {
+  catchUpTarget,
+  fetchTarget,
+  pushCommit,
+  tipToPush,
+  type PullRequestGh
+} from './pull-request'
 import { findTask } from './views'
 
 export interface SentPullsDeps {
@@ -158,7 +164,7 @@ export class SentPulls {
     try {
       const { repoPath } = byId(state.projects, projectId, 'project')
       const env = await this.d.gitEnv(projectId)
-      const tip = await branchTip(repoPath, molyTask.branch, env)
+      const tip = await tipToPush(repoPath, molyTask.branch, env)
       if (tip === fix.from)
         return this.stopped(projectId, number, 'failed', t('orchestrator.sentPull.noFix'))
       // Only forward: a branch someone else pushed to meanwhile refuses it.

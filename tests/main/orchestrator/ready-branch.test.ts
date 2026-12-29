@@ -535,6 +535,21 @@ describe('the ready-to-send branch where the project is on GitHub', () => {
       expect(orchestrators.get('p').sent[0].remarks).toBe(0)
     })
 
+    it("keeps the pull request's branch on GitHub when the fix's builder renamed its own", async () => {
+      const group = await sent()
+      await read(group, { checks: { state: 'failing', failed: 1 } })
+      await runGit(env, join(root, 'worktrees', 'add-hello-2'), 'branch', '-m', 'better-name')
+      await work.onTurnEnd(turn({ sessionId: 'builder-2' }))
+      expect(await runGit(env, origin, 'rev-parse', group.branch)).toBe(group.head)
+      expect(orchestrators.get('p').sent[0]).toMatchObject({
+        head: group.head,
+        stop: {
+          reason: 'failed',
+          detail: t('cleanup.branchMissing', { branch: 'add-hello-2' })
+        }
+      })
+    })
+
     it('leaves the pull request with the author when the fix has no commit', async () => {
       const group = await sent()
       await read(group, { checks: { state: 'failing', failed: 1 } })

@@ -206,6 +206,22 @@ describe('pull requests where the project is on GitHub', () => {
     )
   })
 
+  it("keeps the pull request's branch on GitHub when the builder renamed its own", async () => {
+    await checkFailed()
+    const sent = await remoteTip('add-hello')
+    await fixWith('fix.txt')
+    await runGit(env, worktree(), 'branch', '-m', 'better-name')
+    await work.onTurnEnd(turn())
+    await vi.waitFor(() => expect(task().status).toBe('stuck'), GIT_STEP)
+    expect(orchestrators.get('p').log.at(-1)).toMatchObject({
+      type: 'task-pull-stopped',
+      reason: 'failed',
+      detail: t('cleanup.branchMissing', { branch: 'add-hello' })
+    })
+    expect(await remoteTip('add-hello')).toBe(sent)
+    expect(task().pull?.head).toBe(sent)
+  })
+
   it('merges on its own through a pull request too', async () => {
     orchestrators.dispatch('p', {
       type: 'settings-changed',
