@@ -295,15 +295,19 @@ export function stuck(item: WorkItem, reason: string, kind: StopKind): WorkItem 
 // item, worded apart from the earlier one so the earlier decision is never taken over for it.
 function earlierVerdicts(
   item: WorkItem,
-  earlier: z.output<typeof verdictSchema>[] | undefined
+  earlier: z.output<typeof verdictSchema>[] = []
 ): { notFixed: z.output<typeof findingSchema>[]; confirmed?: number } {
   if (!item.recheck) {
-    if (earlier?.length) throw new Error(tEnglish('work.recheck.notARecheck', { item: item.id }))
+    if (earlier.length) throw new Error(tEnglish('work.recheck.notARecheck', { item: item.id }))
     return { notFixed: [] }
   }
   const asked = item.recheck.remarks
-  const ruled = new Map((earlier ?? []).map(({ id, fixed }) => [id, fixed]))
-  if (ruled.size !== asked.length || asked.some(({ id }) => !ruled.has(id)))
+  const ruled = new Map(earlier.map(({ id, fixed }) => [id, fixed]))
+  if (
+    ruled.size !== earlier.length ||
+    ruled.size !== asked.length ||
+    asked.some(({ id }) => !ruled.has(id))
+  )
     throw new Error(
       tEnglish('work.recheck.verdicts', {
         ids: asked.map(({ id }) => id).join(', '),
