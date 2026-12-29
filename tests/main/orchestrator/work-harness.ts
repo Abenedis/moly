@@ -309,11 +309,12 @@ export function withHome(): void {
     state.tasks.push(taskOf('home', { projectId: 'p', orchestratorHome: true, worktreePath: repo }))
 }
 
-// A second project on the same repository.
-export function withProjectQ(): void {
-  state.projects.push({ ...state.projects[0], id: 'q', slug: 'q' })
+export function withProjectQ(repoPath = repo): void {
+  state.projects.push({ ...state.projects[0], id: 'q', slug: 'q', repoPath })
   orchestrators.reconcile(['q'])
-  state.tasks.push(taskOf('home-q', { projectId: 'q', orchestratorHome: true, worktreePath: repo }))
+  state.tasks.push(
+    taskOf('home-q', { projectId: 'q', orchestratorHome: true, worktreePath: repoPath })
+  )
 }
 
 // The planner of the project's latest goal.

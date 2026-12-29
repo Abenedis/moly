@@ -3,6 +3,7 @@ import {
   givesWorkToOrchestrator,
   latestSuccessor,
   openableSession,
+  sidebarSessions,
   pastTaskSessions,
   continuedTo
 } from '../../src/shared/sessions'
@@ -44,7 +45,8 @@ it('orders past sessions by when they left the live list, without mutating the i
     sessionOf('foreign', { taskId: 'other', archivedAt: '2026-08-01' })
   ]
   const before = structuredClone(sessions)
-  expect(pastTaskSessions(sessions, 'task').map(({ id }) => id)).toEqual([
+  const index = sidebarSessions(sessions)
+  expect(pastTaskSessions(index, 'task').map(({ id }) => id)).toEqual([
     'both',
     'archive',
     'middle',
@@ -52,18 +54,19 @@ it('orders past sessions by when they left the live list, without mutating the i
     'missing'
   ])
   expect(sessions).toEqual(before)
-  expect(pastTaskSessions(sessions, 'empty')).toEqual([])
-  expect(pastTaskSessions([sessions[3]], 'task')).toEqual([])
+  expect(pastTaskSessions(index, 'empty')).toEqual([])
+  expect(pastTaskSessions(sidebarSessions([sessions[3]]), 'task')).toEqual([])
 })
 
 it('labels the direct successor in a multi-step chain and omits missing successors', () => {
   const old = sessionOf('old', { supersededBy: 'middle' })
   const middle = sessionOf('middle', { name: 'Middle', supersededBy: 'live' })
   const live = sessionOf('live', { name: 'Live' })
-  expect(continuedTo([old, middle, live], old)).toBe('Middle')
-  expect(continuedTo([old, middle, live], middle)).toBe('Live')
-  expect(continuedTo([old, middle, live], live)).toBeUndefined()
-  expect(continuedTo([old, live], old)).toBeUndefined()
+  const index = sidebarSessions([old, middle, live])
+  expect(continuedTo(index, old)).toBe('Middle')
+  expect(continuedTo(index, middle)).toBe('Live')
+  expect(continuedTo(index, live)).toBeUndefined()
+  expect(continuedTo(sidebarSessions([old, live]), old)).toBeUndefined()
 })
 
 it("lets every project session give work to its orchestrator, builders too, but not the orchestrator's own conversation", () => {

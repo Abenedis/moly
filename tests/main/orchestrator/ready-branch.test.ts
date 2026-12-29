@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OrchestratorTask, SentGroup } from '../../../src/shared/orchestrator/state'
+import type { SentPull } from '../../../src/shared/orchestrator/sending'
 import { byId } from '../../../src/shared/by-id'
 import { t } from '../../../src/renderer/src/strings/t'
 import { runGit } from '../../fixtures/git'
@@ -22,6 +23,7 @@ import {
   fullRuns,
   GIT_STEP,
   goals,
+  machineHolds,
   newWork,
   orchestrators,
   plannerOf,
@@ -36,6 +38,7 @@ import {
   turn,
   withWorkHarness,
   withHome,
+  withProjectQ,
   work
 } from './work-harness'
 
@@ -43,8 +46,9 @@ withWorkHarness()
 
 describe('the ready-to-send branch where the project is on GitHub', () => {
   let origin: string
+  const pull = { number: 7, url: 'https://github.com/acme/shop/pull/7' }
   const gh: PullRequestGh = {
-    open: vi.fn(async () => ({ number: 7, url: 'https://github.com/acme/shop/pull/7' })),
+    open: vi.fn(async () => pull),
     merge: vi.fn(async () => {}),
     state: vi.fn(async () => 'OPEN' as const),
     failures: vi.fn(async () => '')
@@ -255,6 +259,94 @@ describe('the ready-to-send branch where the project is on GitHub', () => {
     expect(await runGit(env, repo, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('main')
   })
 
+  async function pendingPull(): Promise<{
+    reply: PromiseWithResolvers<typeof pull>
+    sending: Promise<SentPull[]>
+  }> {
+    const opened = Promise.withResolvers<void>()
+    const reply = Promise.withResolvers<typeof pull>()
+    vi.mocked(gh.open).mockImplementationOnce(() => {
+      opened.resolve()
+      return reply.promise
+    })
+    const sending = work.sendPulls('p', [[task().id]])
+    await Promise.race([opened.promise, sending])
+    return { reply, sending }
+  }
+
+  async function beforeReply(...actions: Promise<void>[]): Promise<void> {
+    const done = vi.fn()
+    const result = Promise.all(actions)
+    void result.then(done, done)
+    await vi.waitFor(() => expect(done).toHaveBeenCalled(), GIT_STEP)
+    await result
+  }
+
+  it('moves and holds goals in another repository while GitHub opens a pull request', async () => {
+    setWork(
+      newWork({
+        pullRequests: async () => gh,
+        gitEnv: async (id) => {
+          if (id === 'q') throw new Error('Signed out')
+          return env
+        }
+      })
+    )
+    await acceptedAndTested()
+    const other = join(root, 'other')
+    await runGit(env, root, 'clone', origin, other)
+    withProjectQ(other)
+    const first = await work.addGoal('q', { text: 'Add search' })
+    const second = await work.addGoal('q', { text: 'Add filters' })
+    const { reply, sending } = await pendingPull()
+    try {
+      await beforeReply(work.moveGoal('q', second, 'next'), work.holdGoal('q', second))
+      expect(orchestrators.get('q').goals).toMatchObject([
+        { id: second, heldAt: expect.any(String) },
+        { id: first }
+      ])
+      expect(orchestrators.get('p').sent).toEqual([])
+    } finally {
+      reply.resolve(pull)
+      await sending
+    }
+    expect(orchestrators.get('p').sent).toHaveLength(1)
+  })
+
+  it('checks a linked worktree once after a failed send', async () => {
+    await acceptedAndTested()
+    const linked = join(root, 'linked')
+    await runGit(env, repo, 'worktree', 'add', '--detach', linked, 'main')
+    const { reply, sending } = await pendingPull()
+    withProjectQ(linked)
+    machineHolds.length = 0
+    try {
+      await beforeReply(work.checkSources(['q']), work.checkSources(['q']))
+      expect(machineHolds).toEqual([])
+    } finally {
+      reply.reject(new Error('GitHub unavailable'))
+      await expect(sending).rejects.toThrow('GitHub unavailable')
+    }
+    await vi.waitFor(() => expect(machineHolds).toEqual([{ projectId: 'q', hold: null }]), GIT_STEP)
+  })
+
+  it('waits for a send at quit without restarting deferred work', async () => {
+    await acceptedAndTested()
+    const { reply, sending } = await pendingPull()
+    machineHolds.length = 0
+    try {
+      await beforeReply(work.checkSources(['p']))
+      const quitting = work.dispose()
+      reply.resolve(pull)
+      await quitting
+      expect(orchestrators.get('p').sent).toHaveLength(1)
+      expect(machineHolds).toEqual([])
+    } finally {
+      reply.resolve(pull)
+      await sending
+    }
+  })
+
   it('opens no pull request when a task conflicts with GitHub main', async () => {
     await acceptedAndTested()
     await runGit(env, repo, 'checkout', '-b', 'elsewhere')
@@ -441,6 +533,21 @@ describe('the ready-to-send branch where the project is on GitHub', () => {
       await work.onTurnEnd(turn({ sessionId: 'builder-2' }))
       await read(orchestrators.get('p').sent[0], { unresolved: 0 })
       expect(orchestrators.get('p').sent[0].remarks).toBe(0)
+    })
+
+    it("keeps the pull request's branch on GitHub when the fix's builder renamed its own", async () => {
+      const group = await sent()
+      await read(group, { checks: { state: 'failing', failed: 1 } })
+      await runGit(env, join(root, 'worktrees', 'add-hello-2'), 'branch', '-m', 'better-name')
+      await work.onTurnEnd(turn({ sessionId: 'builder-2' }))
+      expect(await runGit(env, origin, 'rev-parse', group.branch)).toBe(group.head)
+      expect(orchestrators.get('p').sent[0]).toMatchObject({
+        head: group.head,
+        stop: {
+          reason: 'failed',
+          detail: t('cleanup.branchMissing', { branch: 'add-hello-2' })
+        }
+      })
     })
 
     it('leaves the pull request with the author when the fix has no commit', async () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionWork, WorkItem } from '../../../src/shared/types'
 import { describeFlowChange, editFlow } from '../../../src/main/work/flow-edit'
+import { startWork } from '../../../src/main/work/work-items'
 
 const FLOW = {
   name: 'Build flow',
@@ -32,6 +33,23 @@ describe('which items take the new steps', () => {
   it('gives the new steps to an item still being built', () => {
     expect(edit.work?.items[1].steps.map(({ skill }) => skill)).toEqual(next)
     expect(edit.work?.items[1].steps.every(({ status }) => status === 'waiting')).toBe(true)
+  })
+
+  it('keeps a single re-check step while reordering the other item still being built', () => {
+    const flow = { name: 'Build flow', skills: ['review', 'audit'], fresh: {} }
+    const recheck = startWork(undefined, 'flow', flow, {
+      title: 'Re-check fixes',
+      recheck: {
+        commit: 'abc',
+        remarks: [{ id: 'F1', where: 'search.ts:1', finding: 'Empty query', severity: 'major' }]
+      }
+    })
+    const { work: pending } = startWork(recheck.work, 'flow', flow, { title: 'Add filters' })
+    const reordered = ['audit', 'review']
+    const edited = editFlow(flow, pending, reordered)
+
+    expect(edited.work?.items[0].steps.map(({ skill }) => skill)).toEqual(['recheck'])
+    expect(edited.work?.items[1].steps.map(({ skill }) => skill)).toEqual(reordered)
   })
 
   it('keeps the steps of an item already being checked, stuck or done', () => {

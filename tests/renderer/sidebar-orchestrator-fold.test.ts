@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { defaultState } from '../../src/main/store'
 import { addProject } from '../../src/main/spaces'
 import { newOrchestrator, type OrchestratorTask } from '../../src/shared/orchestrator/state'
+import * as order from '../../src/shared/sidebar-order'
 import type { AppState } from '../../src/shared/types'
 import { Sidebar } from '../../src/renderer/src/components/Sidebar'
 import { select, useMoly } from '../../src/renderer/src/store'
@@ -37,6 +38,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.useRealTimers()
 })
 
@@ -140,6 +142,28 @@ it('shows sessions only under the task in view and opens the others with their c
   expect(text(container)).toContain('Builder two')
   await click(chevron)
   expect(text(container)).not.toContain('Builder two')
+})
+
+it('only sorts live sessions belonging to expanded tasks', async () => {
+  const { state } = setup()
+  const hidden = state.sessions[2]
+  const past = sessionOf('past', { taskId: hidden.taskId, archivedAt: '2026-11-10' })
+  state.sessions.push(past, sessionOf('helper', { taskId: hidden.taskId }))
+  const sort = vi.spyOn(order, 'sidebarItems')
+  const sorted = (): unknown[] => sort.mock.calls.flatMap(([items]) => items)
+  const { container } = render(createElement(Sidebar, { state }))
+  expect(sorted()).not.toContain(hidden)
+  await click(button(container, t('orchestrator.row.sessions', { task: hidden.taskId })))
+  expect(sorted()).toContain(hidden)
+  expect(sorted()).not.toContain(past)
+})
+
+it('lets a folded task with only archived sessions open its history', async () => {
+  const { state } = setup()
+  state.sessions[2].archivedAt = '2026-11-10'
+  const { container } = render(createElement(Sidebar, { state }))
+  await click(button(container, t('orchestrator.row.sessions', { task: 'Built worktree' })))
+  expect(button(container, 'Archived sessions · 1').getAttribute('aria-expanded')).toBe('false')
 })
 
 it('folds queued and backlog tasks into one line that lists the first six and points to the Tasks panel', async () => {

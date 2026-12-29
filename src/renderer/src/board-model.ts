@@ -1,6 +1,6 @@
 import { sessionBackgroundRunning } from './background-count'
 import { sessionGlyph, type GlyphState } from './glyphs'
-import { isLiveSession } from '../../shared/sessions'
+import { isLiveSession, type SidebarSessions } from '../../shared/sessions'
 import { sidebarItems } from '../../shared/sidebar-order'
 import { removalUnfinished } from '../../shared/sessions'
 import type {
@@ -387,7 +387,8 @@ export function spaceAttention(
   requests: PermissionRequest[],
   quickReplies: QuickReplies,
   spaceId: string,
-  background: Record<string, BackgroundItem[]>
+  background: Record<string, BackgroundItem[]>,
+  bySpawner: SidebarSessions['bySpawner']
 ): 'waiting' | 'error' | 'running' | null {
   const projects = state.projects.filter((project) => project.spaceId === spaceId)
   const attention = projects.map((project) =>
@@ -402,10 +403,10 @@ export function spaceAttention(
   const sessions = state.sessions.filter(
     (session) => taskIds.has(session.taskId) && isLiveSession(session)
   )
+  const live = { requests, quickReplies, background }
   return sessions.some(
     (session) =>
-      sessionGlyph(sessionMark(session, state.sessions, { requests, quickReplies, background })) ===
-      'running'
+      sessionGlyph(sessionMark(session, bySpawner.get(session.id) ?? [], live)) === 'running'
   )
     ? 'running'
     : null

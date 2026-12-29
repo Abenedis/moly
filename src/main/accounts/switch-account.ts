@@ -260,6 +260,6 @@ export async function transferToVendor(
         unfrozenAccountId(state, space.id, resolveIdentity(space, project), vendor, undefined) ??
         null
     },
-    { signal }
+    { signal, carryQueued: true }
   )
 }

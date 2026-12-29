@@ -8,6 +8,9 @@ import { parsePayload } from '../../../src/main/ipc-payload'
 import { LinearUnavailable } from '../../../src/main/linear/api'
 import type { LinearWorkSource } from '../../../src/main/orchestrator/linear-source'
 import type { OrchestratorWork } from '../../../src/main/orchestrator/work'
+import { ChecksFiles } from '../../../src/main/work/checks-files'
+import { SkillStats } from '../../../src/main/work/skill-stats'
+import { TaskChecks } from '../../../src/main/work/task-checks'
 import { linearTicketOf, type LinearIssue } from '../../../src/shared/orchestrator/linear-work'
 import type { OrchestratorGoal, OrchestratorState } from '../../../src/shared/orchestrator/state'
 import { planDocumentPath } from '../../../src/shared/orchestrator/plan-check'
@@ -39,6 +42,7 @@ import {
   removeAfterTurn,
   repo,
   reported,
+  root,
   resumeQuitWork,
   sendPrompt,
   sessionsCreated,
@@ -652,7 +656,7 @@ describe('the plan check', () => {
       'checking'
     )
     expect(plan()).toMatchObject({ state: 'checking', tasks: [{ title: 'Add hello' }] })
-    expect(built).toHaveBeenCalledWith('session-in-home', { title: 'Plan · Add hello' })
+    expect(built).toHaveBeenCalledWith('session-in-home', { title: 'Plan · Add hello' }, 'full')
     expect(await readFile(document(), 'utf8')).toContain('## 1. Add hello')
     expect(created).toEqual([])
 
@@ -663,6 +667,46 @@ describe('the plan check', () => {
     expect(plan()).toEqual({ state: 'planned' })
     expect(task()).toMatchObject({ title: 'Add hello', step: 'building' })
     expect(existsSync(document())).toBe(false)
+  })
+
+  it('checks a revised plan when only the plan document changed', async () => {
+    const reviewed: string[] = []
+    const head = (): Promise<string> => runGit(env, repo, 'rev-parse', 'HEAD')
+    const checks = new TaskChecks({
+      store: {
+        read: (read) => read(state),
+        update: (update) => {
+          update(state)
+          return state
+        }
+      },
+      checks: new ChecksFiles(join(root, 'checks')),
+      stats: new SkillStats(join(root, 'checks')),
+      head,
+      checkers: {
+        start: async () => {
+          reviewed.push(await readFile(document(), 'utf8'))
+          checksIn(reviewed.length === 1)
+        }
+      }
+    })
+    setWork(newWork({ checks }))
+    await checkedGoal()
+    const id = planner().id
+    await work.submitPlan('p', id, [draft('Add hello')], summary())
+    expect(plan()).toMatchObject({ state: 'planning', checkFailed: true })
+    const first = planner().work?.items[0]
+    if (!first) throw new Error('No plan check')
+    first.checkedAt = await head()
+    first.fixes = 'passed'
+    first.state = 'done'
+
+    await work.submitPlan('p', id, [draft('Say hello')], summary())
+    expect(reviewed).toEqual([
+      expect.stringContaining('## 1. Add hello'),
+      expect.stringContaining('## 1. Say hello')
+    ])
+    expect(plan().state).toBe('planned')
   })
 
   it('sends the first remarks back to the planner, and asks the author when the next plan fails too', async () => {

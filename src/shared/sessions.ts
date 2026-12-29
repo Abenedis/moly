@@ -115,19 +115,32 @@ export function latestSuccessor(
   return session
 }
 
-export function pastTaskSessions(sessions: Session[], taskId: string): Session[] {
-  const byId = new Map(sessions.map((session) => [session.id, session]))
+export interface SidebarSessions {
+  byTask: ReadonlyMap<string, Session[]>
+  byId: ReadonlyMap<string, Session>
+  bySpawner: ReadonlyMap<string | null, Session[]>
+}
+
+export function sidebarSessions(sessions: Session[]): SidebarSessions {
+  return {
+    byTask: Map.groupBy(sessions, (session) => session.taskId),
+    byId: new Map(sessions.map((session) => [session.id, session])),
+    bySpawner: Map.groupBy(sessions, (session) => session.spawnedBySessionId)
+  }
+}
+
+export function pastTaskSessions({ byTask, byId }: SidebarSessions, taskId: string): Session[] {
   const leftLiveAt = (session: Session): string =>
     session.archivedAt ??
     (session.supersededBy ? byId.get(session.supersededBy)?.createdAt : undefined) ??
     session.createdAt
-  return taskSessions(sessions, taskId)
+  return (byTask.get(taskId) ?? [])
     .filter((session) => session.archivedAt || session.supersededBy)
     .sort((a, b) => leftLiveAt(b).localeCompare(leftLiveAt(a)))
 }
 
-export function continuedTo(sessions: Session[], session: Session): string | undefined {
-  return sessions.find(({ id }) => id === session.supersededBy)?.name
+export function continuedTo({ byId }: SidebarSessions, session: Session): string | undefined {
+  return session.supersededBy ? byId.get(session.supersededBy)?.name : undefined
 }
 
 export const DAY_MS = 24 * 60 * 60 * 1000

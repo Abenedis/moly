@@ -510,6 +510,18 @@ describe('a re-check of fixes', () => {
     ).toThrow(/not a re-check/)
   })
 
+  it.each([
+    [true, true],
+    [false, false],
+    [true, false],
+    [false, true]
+  ])('rejects two verdicts for the same remark (%s then %s)', (first, second) => {
+    const item = opened()
+    const earlier = [first, second].map((fixed) => ({ id: 'F1', fixed }))
+    const report = { step: 'recheck', fresh: true, findings: [], earlier }
+    expect(() => reportCheck(item, emptyChecks(), report, [])).toThrow(/exactly one verdict/)
+  })
+
   it('leaves a full check report as it was', () => {
     const { item, checks } = built()
     const { checks: after } = reportCheck(

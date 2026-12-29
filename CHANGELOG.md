@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.7 · 2026-12-27
+
+### New
+
+- **When an outdated Claude Code or Codex stops a session, update it right there: the session then goes on.**
+- An empty board shows which agents are installed on this computer and signed in.
+
+### Improved
+
+- **A new session starts on the account whose weekly limit resets soonest, as long as it has enough left.**
+
+### Fixed
+
+- **If the file with Moly’s data is damaged, Moly goes back to its backup and keeps your files.**
+- A new session no longer starts on an account that has run out while another one is free.
+
 ## 0.1.6 · 2026-12-26
 
 ### New

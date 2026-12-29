@@ -131,13 +131,24 @@ export async function projectGh(
   }
 }
 
+// The branch's commit; refuses a branch that is gone, as git takes a push of no commit for a deletion.
+export async function tipToPush(
+  repoPath: string,
+  branch: string,
+  env: NodeJS.ProcessEnv
+): Promise<string> {
+  const tip = await branchTip(repoPath, branch, env)
+  if (!tip) throw new Error(t('cleanup.branchMissing', { branch }))
+  return tip
+}
+
 // Pushes the branch's commit now and gives it back, so what GitHub checks is known.
 export async function pushBranch(
   repoPath: string,
   branch: string,
   env: NodeJS.ProcessEnv
 ): Promise<string> {
-  const tip = await branchTip(repoPath, branch, env)
+  const tip = await tipToPush(repoPath, branch, env)
   await pushCommit(repoPath, tip, branch, env)
   return tip
 }

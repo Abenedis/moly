@@ -8,6 +8,9 @@ it.each([
   'http://github.com/owner/repo.git',
   'git://github.com/owner/repo.git',
   'ssh://git@github.com/owner/repo.git',
+  'ssh://git@ssh.github.com:443/owner/repo.git',
+  'ssh://git@ssh.github.com/owner/repo.git',
+  'ssh://git@SSH.GITHUB.COM:443/owner/repo',
   'git@github.com:owner/repo.git',
   'github.com:owner/repo'
 ])('recognizes a repository remote: %s', (remote) => {
@@ -24,6 +27,10 @@ it.each([
   'https://github.com/owner/repo.git/info/refs',
   'https://github.com/owner/repo//extra',
   'ssh://git@github.com/owner/repo/extra',
+  'ssh://git@ssh.github.com:443/owner/repo/extra',
+  'https://ssh.github.com/owner/repo.git',
+  'http://ssh.github.com/owner/repo.git',
+  'git://ssh.github.com/owner/repo.git',
   'git@github.com:owner/repo/extra',
   'https://github.com.evil.test/owner/repo',
   'git@gitlab.com:owner/repo.git'

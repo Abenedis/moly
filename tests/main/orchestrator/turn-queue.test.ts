@@ -16,10 +16,74 @@ describe('the orchestrator turn queue', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     lines = []
-    turns = new TurnQueue((line) => lines.push(line))
+    turns = new TurnQueue(
+      (line) => lines.push(line),
+      async (id) => (id === 'shared' ? 'project-1' : id)
+    )
   })
 
   afterEach(() => vi.useRealTimers())
+
+  it("keeps work on the sending repository in order without taking another project's turn", async () => {
+    const github = held()
+    const undo = vi.fn(async () => {})
+    const move = vi.fn(async () => {})
+    const drained = vi.fn()
+    const sending = turns.run('send-pulls', 'project-1', github.work)
+    const waiting = turns.run('undo-merge', 'shared', undo)
+    const moving = turns.run('move-goal', 'project-2', move)
+    const settled = turns.settled().then(drained)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(move).toHaveBeenCalledOnce()
+    expect(undo).not.toHaveBeenCalled()
+    expect(drained).not.toHaveBeenCalled()
+    github.finish()
+    await Promise.all([sending, waiting, moving, settled])
+    expect(undo).toHaveBeenCalledOnce()
+    expect(drained).toHaveBeenCalledOnce()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('keeps the order of starts across projects', async () => {
+    const order: string[] = []
+    const ids = ['one', 'one', 'two']
+    await Promise.all(ids.map((id) => turns.run('start-queued', id, async () => order.push(id))))
+    expect(order).toEqual(ids)
+  })
+
+  it('keeps the order of jobs waiting on a send that ends during another turn', async () => {
+    const github = held()
+    const other = held()
+    const order: string[] = []
+    const jobs = [
+      turns.run('send-pulls', 'project-1', github.work),
+      turns.run('move-goal', 'project-1', async () => order.push('move')),
+      turns.run('start-queued', 'project-2', other.work),
+      turns.run('hold-goals', 'project-1', async () => order.push('hold'))
+    ]
+    await vi.advanceTimersByTimeAsync(0)
+    github.finish()
+    await vi.advanceTimersByTimeAsync(0)
+    other.finish()
+    await Promise.all(jobs)
+    expect(order).toEqual(['move', 'hold'])
+  })
+
+  it('admits only one start at a time across projects during a send', async () => {
+    const github = held()
+    const first = held()
+    const start = vi.fn(async () => {})
+    const sending = turns.run('send-pulls', 'project-3', github.work)
+    const running = turns.run('start-queued', 'project-1', first.work)
+    const waiting = turns.run('start-queued', 'project-2', start)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(start).not.toHaveBeenCalled()
+    first.finish()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(start).toHaveBeenCalledOnce()
+    github.finish()
+    await Promise.all([running, waiting, sending])
+  })
 
   it('logs a job that holds the turn for 2 minutes, once', async () => {
     const job = held()

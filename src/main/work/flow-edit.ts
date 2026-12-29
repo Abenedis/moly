@@ -23,7 +23,7 @@ export function describeFlowChange(before: string[], after: string[]): string {
   ].join('; ')
 }
 
-// Only items still being built take the new steps: an item whose checks have started keeps its own.
+// A re-check keeps its single step even before its checks start.
 export function withBuildingSteps(
   work: SessionWork | undefined,
   skills: string[]
@@ -32,7 +32,7 @@ export function withBuildingSteps(
     work && {
       ...work,
       items: work.items.map((item) =>
-        item.state === 'building'
+        item.state === 'building' && !item.recheck
           ? { ...item, steps: skills.map((skill) => ({ skill, status: 'waiting', findings: 0 })) }
           : item
       )
