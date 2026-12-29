@@ -1,6 +1,7 @@
 import { CommandRefusal } from '../../shared/localized-error'
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { byId } from '../../shared/by-id'
 import type { AutoRetryCause, StopKind } from '../../shared/orchestrator/state'
 import { hasFreeAccount } from '../../shared/start-accounts'
@@ -178,6 +179,7 @@ import { defaultBranchOf, effectiveMergePolicy } from '../finish/merge-policy'
 import { MAX_TIMER_MS } from '../deadline'
 import {
   branchTip,
+  canonicalRepo,
   fileAtCommit,
   createProjectRepo,
   findRepoRoot,
@@ -480,7 +482,12 @@ export class OrchestratorWork {
   private readonly liveTests: TestProgressBoard
 
   constructor(private readonly d: WorkDeps) {
-    this.turns = new TurnQueue(d.log)
+    this.turns = new TurnQueue(d.log, async (projectId) => {
+      const project = d.state().projects.find(({ id }) => id === projectId)
+      if (!project || !existsSync(join(project.repoPath, '.git'))) return projectId
+      // A local turn must not need a signed-in GitHub account.
+      return canonicalRepo(project.repoPath, await d.testEnv())
+    })
     this.liveTests = new TestProgressBoard({
       history: (projectId) => d.orchestrators.get(projectId).testHistory,
       measured: (projectId, step) => {
@@ -1297,6 +1304,18 @@ export class OrchestratorWork {
   async checkSources(projectIds: readonly string[]): Promise<void> {
     for (const projectId of projectIds) {
       if (!this.d.orchestrators.canAct(projectId)) continue
+      const recheck = (): void => {
+        if (!this.leaving())
+          void this.checkSources([projectId]).catch((error: unknown) =>
+            this.d.report(messageOf(error))
+          )
+      }
+      try {
+        if (await this.turns.deferUntilSent(projectId, recheck)) continue
+      } catch (error) {
+        this.d.report(messageOf(error))
+        continue
+      }
       this.summarise(projectId, false)
       this.followWaits(projectId)
       await this.inTurn('retry-stuck', projectId, () => this.stalls.retryStuck(projectId))
