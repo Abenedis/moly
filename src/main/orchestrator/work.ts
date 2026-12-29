@@ -326,7 +326,6 @@ import {
 import { FLOW_ERRORS } from './flow-errors'
 import { stamp } from './time'
 import { builderBinding, builderTaskForSession } from './builder-lookup'
-import { disposeRoomWaits, retryWhenRoom as queueWhenRoom, workLeaving } from './context'
 
 // What a task's dependencies still need once nothing can be linked.
 interface NeededInstall {
@@ -1878,7 +1877,8 @@ export class OrchestratorWork {
   async dispose(): Promise<void> {
     this.disposed = true
     if (this.clock) clearTimeout(this.clock)
-    disposeRoomWaits(this.roomWaits)
+    for (const drop of this.roomWaits.values()) drop()
+    this.roomWaits.clear()
     await this.stalls.dispose()
     this.liveTests.dispose()
     for (const run of this.testRuns.values()) run.abort()
@@ -2402,9 +2402,12 @@ export class OrchestratorWork {
   }
 
   private retryWhenRoom(projectId: string, kind: HeavyKind): void {
-    queueWhenRoom(this.d, this.roomWaits, this.disposed, projectId, kind, (id) =>
-      this.startQueued(id)
-    )
+    if (this.disposed) return
+    const drop = this.d.heavyWork.whenRoom(projectId, kind, () => {
+      this.roomWaits.delete(projectId)
+      if (this.d.orchestrators.canAct(projectId)) void this.startQueued(projectId)
+    })
+    this.roomWaits.set(projectId, drop)
   }
 
   private announceAutoMigration(projectId: string): void {
@@ -3491,7 +3494,7 @@ export class OrchestratorWork {
   // is and is done again when the project is reconciled after the restart, so a failure of its own
   // shows up then.
   private leaving(): boolean {
-    return workLeaving(this.disposed, this.d.sessions.quitSignal.aborted)
+    return this.disposed || this.d.sessions.quitSignal.aborted
   }
 
   // The chat line and the task's card carry the error's first line as why the task is stuck. agent:
