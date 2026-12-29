@@ -2272,7 +2272,8 @@ export class OrchestratorWork {
     )
     if (!goal) return
     try {
-      await this.d.checks.built(plannerId, { title: plannerName(goal) })
+      // The plan document can change without changing the worktree snapshot.
+      await this.d.checks.built(plannerId, { title: plannerName(goal) }, 'full')
     } catch (error) {
       this.d.report(messageOf(error))
       await this.inTurn('start-plan-check', projectId, async () => {
