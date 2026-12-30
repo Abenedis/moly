@@ -14,14 +14,14 @@ import { tool } from './skill-flow-fixture'
 // The fake planner makes one task per line of the goal, each after the line before; every builder
 // runs what follows SH on the goal's first line in its worktree. This one commits the next step
 // file, so the first task adds step-0.txt and the one after it, built on main, step-1.txt.
-// Moly's git hooks are off: they start so many processes that on a busy machine one commit
-// outlasts TURN. Keep STEP within 120 characters: the fake planner cuts the title there, and the
-// row is found by it.
+// STEP and PAGE commit with Moly's git hooks off: they start so many processes that on a busy
+// machine one commit outlasts TURN. Keep both within 120 characters: the fake planner cuts the
+// title there, and the row is found by it.
 const STEP =
   'SH n=0;[ -e step-0.txt ]&&n=1;echo $n>step-$n.txt;g="git -c core.hooksPath=/dev/null";$g add .&&$g commit -qm "Step $n"'
 const HELLO = "SH printf 'hello\\n' > hello.txt && git add hello.txt && git commit -qm 'Add hello'"
 const PAGE =
-  "SH printf 'p { color: red }\\n' > hello.css && git add hello.css && git commit -qm 'Add hello'"
+  "SH printf 'p { color: red }\\n' >hello.css;g='git -c core.hooksPath=/dev/null';$g add .&&$g commit -qm 'Add hello'"
 
 async function seedProject(dir: string, previewUrl?: string): Promise<void> {
   const state = defaultState()
@@ -127,7 +127,9 @@ test('Try it opens the ready task with its preview, and Undo this merge in the c
   try {
     await giveGoal(page, PAGE)
     const row = taskRow(page, PAGE)
-    await row.getByRole('button', { name: t('orchestrator.tryIt') }).click()
+    const tryIt = row.getByRole('button', { name: t('orchestrator.tryIt') })
+    await expect(tryIt).toBeVisible(TURN)
+    await tryIt.click()
     await expect(page.getByRole('region', { name: 'Preview', exact: true })).toBeVisible()
     await expect
       .poll(async () =>
