@@ -1,13 +1,14 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import type { FileChange, FileState } from '../../shared/checkpoint'
 import { splitLines, withoutLineEnd } from '../../shared/lines'
 import { t } from '../../renderer/src/strings/t'
 import { renameHeld } from '../busy-file'
-import { hasCode, unlessCode } from '../errno'
+import { hasCode, NO_FOLDER, unlessCode } from '../errno'
 import { git, gitBytes, gitToFile } from '../git'
 import {
+  listIgnored,
   listWorktreeFiles,
   readInWorktree,
   stateInWorktree,
@@ -22,6 +23,8 @@ export interface Manifest {
   id: string
   entries: Record<string, FileState & { size?: number; mtimeMs?: number; ino?: number }>
   notCovered: string[]
+  // Ignored paths that existed; one ending in "/" stands for everything in that folder.
+  ignored: string[]
 }
 export interface CheckpointStore {
   dir: string
@@ -79,7 +82,13 @@ function sameMetadata(
 
 export async function readManifest(store: CheckpointStore, id: string): Promise<Manifest | null> {
   try {
-    return JSON.parse(await readFile(join(store.dir, `${id}.json`), 'utf8')) as Manifest
+    const saved = JSON.parse(await readFile(join(store.dir, `${id}.json`), 'utf8')) as Omit<
+      Manifest,
+      'ignored'
+    > &
+      Partial<Pick<Manifest, 'ignored'>>
+    // Manifests saved by versions up to 0.1.7 have no `ignored`.
+    return { ...saved, ignored: saved.ignored ?? [] }
   } catch (error) {
     if (hasCode(error, 'ENOENT')) return null
     throw error
@@ -107,6 +116,7 @@ export async function snapshot(
     .map((entry) => entry.slice(entry.indexOf('\t') + 1))
   const excluded = new Set(notCovered)
   const files = await listWorktreeFiles(worktree, env, signal)
+  const ignored = await listIgnored(worktree, env, signal)
   await mkdir(join(store.dir, 'objects'), { recursive: true })
   const objectsEnv = await objectEnv(worktree, store, env, signal)
   const entries: Manifest['entries'] = Object.create(null)
@@ -165,15 +175,14 @@ export async function snapshot(
     await rm(staging, { recursive: true, force: true })
   }
   signal?.throwIfAborted()
-  return saveManifest(store, entries, notCovered)
+  return saveManifest(store, { entries, notCovered, ignored })
 }
 
 export async function saveManifest(
   store: CheckpointStore,
-  entries: Manifest['entries'],
-  notCovered: string[]
+  contents: Omit<Manifest, 'id'>
 ): Promise<Manifest> {
-  const manifest = { id: randomUUID(), entries, notCovered }
+  const manifest = { ...contents, id: randomUUID() }
   const temporary = join(store.dir, `.${manifest.id}.tmp`)
   try {
     await writeFile(temporary, JSON.stringify(manifest), { flag: 'wx', mode: 0o600 })
@@ -217,12 +226,43 @@ function sameState(a: FileState | null, b: FileState | null): boolean {
   return b.type === 'file' && a.mode === b.mode && a.blob === b.blob
 }
 
+function ignoredIn(manifest: Manifest): (path: string) => boolean {
+  const ignored = new Set(manifest.ignored)
+  return (path) => {
+    for (let slash = path.indexOf('/'); slash !== -1; slash = path.indexOf('/', slash + 1))
+      if (ignored.has(path.slice(0, slash + 1))) return true
+    return ignored.has(path)
+  }
+}
+
+// A file that was ignored before was not created in between, even if it is only visible after.
 export function diffManifests(before: Manifest, after: Manifest): FileChange[] {
+  const wasIgnored = ignoredIn(before)
   const changes: FileChange[] = []
   for (const path of new Set([...Object.keys(before.entries), ...Object.keys(after.entries)])) {
     const old = Object.hasOwn(before.entries, path) ? before.entries[path] : null
     const next = Object.hasOwn(after.entries, path) ? after.entries[path] : null
+    if (old === null && wasIgnored(path)) continue
     if (!sameState(old, next)) changes.push({ path, before: old, after: next })
+  }
+  return changes
+}
+
+// The changes from one point to a later one. A file missing from the later manifest because it became
+// ignored is still on disk, so it was not deleted.
+export async function changesBetween(
+  worktree: string,
+  before: Manifest,
+  after: Manifest
+): Promise<FileChange[]> {
+  const nowIgnored = ignoredIn(after)
+  const changes: FileChange[] = []
+  for (const change of diffManifests(before, after)) {
+    const stillThere =
+      change.after === null &&
+      nowIgnored(change.path) &&
+      (await unlessCode(NO_FOLDER, null, lstat(join(worktree, change.path)))) !== null
+    if (!stillThere) changes.push(change)
   }
   return changes
 }
@@ -244,16 +284,6 @@ export function applySteps(entries: Manifest['entries'], steps: FileChange[]): M
     ...Object.entries(entries).filter(([path]) => !moved.has(path)),
     ...steps.flatMap(({ path, before }) => (before ? [[path, before] as const] : []))
   ])
-}
-
-// Steps that put every file back to the target point; a file whose current state is not the one the
-// latest point recorded is a conflict.
-export function planRestoreTo(
-  target: Manifest,
-  latest: Manifest,
-  current: ReadonlyMap<string, FileState | null>
-): { conflicts: string[] } | { steps: FileChange[] } {
-  return planRevert(diffManifests(target, latest), current)
 }
 
 export async function currentStates(

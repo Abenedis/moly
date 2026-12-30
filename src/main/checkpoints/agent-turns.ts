@@ -7,6 +7,7 @@ import {
   MAX_RECORDS_PER_SESSION,
   MAX_TURN_FILES,
   type AgentTurn,
+  type FileChange,
   type RestorePoint,
   type RestorePreview
 } from '../../shared/checkpoint'
@@ -17,10 +18,9 @@ import type { SessionManager } from '../agents/session-manager'
 import { byId } from '../../shared/by-id'
 import type { StateStore } from '../store'
 import {
+  changesBetween,
   currentStates,
-  diffManifests,
   applySteps,
-  planRestoreTo,
   planRevert,
   pruneCheckpoints,
   readManifest,
@@ -86,8 +86,9 @@ function newRecord(
 
 interface RestoreTarget {
   task: Task
-  target: Manifest
   latest: Manifest
+  // What changed from the point to the latest one.
+  files: FileChange[]
   // Records whose changes the restore undoes, and the labels of the other chats that made them.
   covered: string[]
   chats: string[]
@@ -190,11 +191,10 @@ export class AgentTurns {
         const checkpoints = this.checkpoints(taskId)
         const latest = await this.latestManifest(taskId)
         try {
-          const point = await saveManifest(
-            checkpoints,
-            applySteps(latest.entries, plan.steps),
-            latest.notCovered
-          )
+          const point = await saveManifest(checkpoints, {
+            ...latest,
+            entries: applySteps(latest.entries, plan.steps)
+          })
           await restore(task.worktreePath, checkpoints, plan.steps, env)
           const covered = new Set(turn.restore?.covered)
           this.deps.store.update((draft) => {
@@ -223,8 +223,7 @@ export class AgentTurns {
     point: RestorePoint
   ): Promise<RestorePreview> {
     return this.checkpointWork.run(taskId, async () => {
-      const { task, target, latest, chats } = await this.resolveRestore(taskId, turnId, point)
-      const files = diffManifests(target, latest)
+      const { task, files, chats } = await this.resolveRestore(taskId, turnId, point)
       const plan = planRevert(files, await currentStates(task.worktreePath, files))
       return { files, conflicts: 'conflicts' in plan ? plan.conflicts : [], chats }
     })
@@ -236,7 +235,7 @@ export class AgentTurns {
   async restoreFiles(taskId: string, turnId: string, point: RestorePoint): Promise<void> {
     await this.deps.sessions.withTaskWrite(taskId, () =>
       this.checkpointWork.run(taskId, async () => {
-        const { task, target, latest, covered, sessionId } = await this.resolveRestore(
+        const { task, latest, files, covered, sessionId } = await this.resolveRestore(
           taskId,
           turnId,
           point
@@ -245,15 +244,14 @@ export class AgentTurns {
         const env = await this.deps.gitEnv(task.projectId)
         try {
           const safety = await snapshot(task.worktreePath, checkpoints, latest, env)
-          const plan = planRestoreTo(target, latest, new Map(Object.entries(safety.entries)))
+          const plan = planRevert(files, new Map(Object.entries(safety.entries)))
           if ('conflicts' in plan)
             throw new Error(t('frontend.restoreConflict', { files: plan.conflicts.join(', ') }))
           if (plan.steps.length === 0) throw new Error(t('frontend.nothingToRestore'))
-          const after = await saveManifest(
-            checkpoints,
-            applySteps(safety.entries, plan.steps),
-            safety.notCovered
-          )
+          const after = await saveManifest(checkpoints, {
+            ...safety,
+            entries: applySteps(safety.entries, plan.steps)
+          })
           await restore(task.worktreePath, checkpoints, plan.steps, env)
           const now = new Date().toISOString()
           this.deps.store.update((draft) => {
@@ -330,8 +328,8 @@ export class AgentTurns {
     const chats = new Set(span.flatMap((record) => [nameOf(record.sessionId), ...record.overlap]))
     return {
       task,
-      target,
       latest,
+      files: await changesBetween(task.worktreePath, target, latest),
       covered: span.map(({ id }) => id),
       chats: [...chats].filter((name): name is string => name !== undefined && name !== own),
       sessionId: turn.sessionId
@@ -553,7 +551,7 @@ export class AgentTurns {
       const before = await readManifest(checkpoints, turn.before)
       if (!before) throw new Error(t('checkpoint.missing'))
       const after = await this.capture(task, async () => before)
-      const files = diffManifests(before, after)
+      const files = await changesBetween(task.worktreePath, before, after)
       const tooMany = files.length > MAX_TURN_FILES
       closed = {
         after: after.id,

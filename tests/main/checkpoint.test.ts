@@ -17,9 +17,9 @@ import * as runner from '../../src/main/git'
 import {
   snapshot,
   diffManifests,
-  planRestoreTo,
   planRevert,
   pruneCheckpoints,
+  readManifest,
   restore,
   type Manifest
 } from '../../src/main/checkpoints/checkpoint'
@@ -164,12 +164,13 @@ describe('checkpoint', () => {
     const point = (entries: Manifest['entries']): Manifest => ({
       id: Object.keys(entries).join(),
       entries,
-      notCovered: []
+      notCovered: [],
+      ignored: []
     })
     const beforeReply2 = point({ kept: file('k'), edited: file('e1'), removed: file('r') })
     const afterReply4 = point({ kept: file('k'), edited: file('e3'), created: file('c') })
     const current = new Map(Object.entries(afterReply4.entries))
-    expect(planRestoreTo(beforeReply2, afterReply4, current)).toEqual({
+    expect(planRevert(diffManifests(beforeReply2, afterReply4), current)).toEqual({
       steps: [
         { path: 'edited', before: file('e1'), after: file('e3') },
         { path: 'removed', before: file('r'), after: null },
@@ -178,7 +179,9 @@ describe('checkpoint', () => {
     })
     current.set('created', file('user'))
     current.set('kept', file('user'))
-    expect(planRestoreTo(beforeReply2, afterReply4, current)).toEqual({ conflicts: ['created'] })
+    expect(planRevert(diffManifests(beforeReply2, afterReply4), current)).toEqual({
+      conflicts: ['created']
+    })
   })
   it('a missing object leaves every file unchanged', async () => {
     await put('a', 'before')
@@ -255,6 +258,31 @@ describe('checkpoint', () => {
       for (const rest of await readdir(join(objects, fanout))) loose.push(fanout + rest)
     expect(loose.sort()).toEqual([blobOf(second, 'shared'), blobOf(second, 'kept')].sort())
     expect(blobOf(first, 'shared')).toBe(blobOf(second, 'shared'))
+  })
+  it('records ignored files, and an ignored folder only when the folder itself is ignored', async () => {
+    await put('.gitignore', 'packages/\n*.o\n')
+    for (const dir of ['packages', 'objects']) await mkdir(join(tree, dir))
+    await put('packages/a', 'a')
+    await put('objects/ü b.o', 'b')
+    const original = await metadata()
+    const before = await snapshot(tree, store, null, env)
+    expect(before.ignored.sort()).toEqual(['objects/ü b.o', 'packages/'])
+    expect(await metadata()).toEqual(original)
+    await put('.gitignore', '')
+    await put('objects/created.c', 'created')
+    const after = await snapshot(tree, store, before, env)
+    expect(
+      diffManifests(before, after)
+        .map(({ path }) => path)
+        .sort()
+    ).toEqual(['.gitignore', 'objects/created.c'])
+  })
+  it('reads a manifest saved without ignored files', async () => {
+    await put('a', 'a')
+    const { id, entries, notCovered } = await snapshot(tree, store, null, env)
+    const saved = { id, entries, notCovered }
+    await writeFile(join(store.dir, `${id}.json`), JSON.stringify(saved))
+    expect(await readManifest(store, id)).toEqual({ ...saved, ignored: [] })
   })
   it('refuses 5001 untracked files before writing objects', async () => {
     for (let i = 0; i < 5001; i++) await put(`file-${i}`, '')

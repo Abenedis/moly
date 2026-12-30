@@ -650,6 +650,116 @@ describe('agent turns', () => {
     await expect(stat(join(s.checkpointsDir, 'task'))).rejects.toThrow()
   })
 
+  describe('when a reply changes which files Git ignores', () => {
+    const stopIgnoring = (s: Setup): Promise<void> => s.put('.gitignore', '*.log\n')
+    const forceAdd = async (s: Setup): Promise<void> => {
+      await s.git('add', '-f', '.env')
+    }
+
+    async function withIgnoredEnv(): Promise<Setup> {
+      const s = await setup()
+      await s.put('.gitignore', '.env\n*.log\n')
+      await s.git('add', '.gitignore')
+      await s.git('commit', '-qm', 'ignore')
+      await s.put('.env', 'SAMPLE=1\n')
+      return s
+    }
+
+    it.each([
+      ['.gitignore stops ignoring it', stopIgnoring],
+      ['it is force-added', forceAdd]
+    ])('revert keeps an ignored file from before the reply when %s', async (_how, expose) => {
+      const s = await withIgnoredEnv()
+      await s.startBatch()
+      await expose(s)
+      await s.put('a.txt', 'changed\n')
+      await s.put('created.txt', 'created\n')
+      await s.endBatch()
+      const [turn] = turnsOf(s)
+      expect(turn.files.map(({ path }) => path)).not.toContain('.env')
+      await s.turns.revert('task', turn.id)
+      expect(await s.read('.env')).toBe('SAMPLE=1\n')
+      expect(await s.read('.gitignore')).toBe('.env\n*.log\n')
+      expect(await s.read('a.txt')).toBe('a\n')
+      expect(await s.read('created.txt')).toBeNull()
+    })
+
+    it.each([
+      ['.gitignore stops ignoring it', stopIgnoring],
+      ['it is force-added', forceAdd]
+    ])(
+      'restoring files keeps an ignored file from before the reply when %s',
+      async (_how, expose) => {
+        const s = await withIgnoredEnv()
+        await s.startBatch('main', 'first')
+        await expose(s)
+        await s.endBatch('Done.', 'main')
+        await s.startBatch('main', 'second')
+        await s.put('a.txt', 'changed\n')
+        await s.endBatch('Done.', 'main')
+        const preview = await s.turns.previewRestore('task', 'first', 'before')
+        expect(preview.files.map(({ path }) => path)).not.toContain('.env')
+        await s.turns.restoreFiles('task', 'first', 'before')
+        expect(await s.read('.env')).toBe('SAMPLE=1\n')
+        expect(await s.read('.gitignore')).toBe('.env\n*.log\n')
+        expect(await s.read('a.txt')).toBe('a\n')
+      }
+    )
+
+    it('a file the reply starts ignoring stays, and the other changes are undone', async () => {
+      const s = await setup()
+      await s.put('notes.log', 'mine\n')
+      await s.startBatch('main', 'first')
+      await s.put('.gitignore', '*.log\n')
+      await s.put('a.txt', 'changed\n')
+      await s.endBatch('Done.', 'main')
+      const [turn] = turnsOf(s)
+      expect(turn.files.map(({ path }) => path).sort()).toEqual(['.gitignore', 'a.txt'])
+      await s.turns.revert('task', turn.id)
+      expect(await s.read('notes.log')).toBe('mine\n')
+      expect(await s.read('.gitignore')).toBeNull()
+      expect(await s.read('a.txt')).toBe('a\n')
+    })
+
+    it('restoring past a reply that started ignoring a file keeps it, and the restore can be undone', async () => {
+      const s = await setup()
+      await s.put('notes.log', 'mine\n')
+      await s.startBatch('main', 'first')
+      await s.put('.gitignore', '*.log\n')
+      await s.endBatch('Done.', 'main')
+      await s.startBatch('main', 'second')
+      await s.put('a.txt', 'changed\n')
+      await s.endBatch('Done.', 'main')
+      expect(await s.turns.previewRestore('task', 'first', 'before')).toMatchObject({
+        conflicts: []
+      })
+      await s.turns.restoreFiles('task', 'first', 'before')
+      expect(await s.read('notes.log')).toBe('mine\n')
+      expect(await s.read('.gitignore')).toBeNull()
+      expect(await s.read('a.txt')).toBe('a\n')
+      const restored = turnsOf(s).find((turn) => turn.restore)
+      if (!restored) throw new Error('Expected a restore record')
+      await s.turns.undoRestore('task', restored.id)
+      expect(await s.read('notes.log')).toBe('mine\n')
+      expect(await s.read('.gitignore')).toBe('*.log\n')
+      expect(await s.read('a.txt')).toBe('changed\n')
+    })
+
+    it('a file deleted from a folder the reply starts ignoring comes back', async () => {
+      const s = await setup()
+      await mkdir(join(s.tree, 'logs'))
+      await s.put('logs/deleted', 'deleted\n')
+      await s.put('logs/kept', 'kept\n')
+      await s.startBatch()
+      await s.put('.gitignore', 'logs/\n')
+      await rm(join(s.tree, 'logs/deleted'))
+      await s.endBatch()
+      await s.turns.revert('task', turnsOf(s)[0].id)
+      expect(await s.read('logs/deleted')).toBe('deleted\n')
+      expect(await s.read('logs/kept')).toBe('kept\n')
+    })
+  })
+
   describe('restoring files to a reply', () => {
     // Four replies of the main chat: 1 edits a.txt, 2 edits it again and adds b.txt, 3 removes
     // README.md, 4 adds c.txt.

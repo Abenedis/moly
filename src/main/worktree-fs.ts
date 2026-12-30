@@ -323,6 +323,31 @@ export async function writeAtomicInWorktree(
   }
 }
 
+// A folder is listed as one entry ending in "/" only when a rule ignores the folder itself. `ls-files
+// --directory` also folds a folder that merely holds ignored files.
+export async function listIgnored(
+  worktree: string,
+  env: NodeJS.ProcessEnv,
+  signal?: AbortSignal
+): Promise<string[]> {
+  const status = await git(
+    worktree,
+    [
+      '--no-optional-locks',
+      'status',
+      '--porcelain',
+      '-z',
+      '--no-renames',
+      '--ignore-submodules=all',
+      '--untracked-files=all',
+      '--ignored=matching'
+    ],
+    env,
+    signal
+  )
+  return status.split('\0').flatMap((entry) => (entry.startsWith('!! ') ? [entry.slice(3)] : []))
+}
+
 export async function listWorktreeFiles(
   worktree: string,
   env: NodeJS.ProcessEnv,
