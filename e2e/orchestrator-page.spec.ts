@@ -4,9 +4,11 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { defaultState } from '../src/main/store'
 import { t } from '../src/renderer/src/strings/t'
-import { close, launch, openOrchestrator } from './launch'
+import { close, launch, openOrchestrator, TURN } from './launch'
 
-const GOAL = "SH printf 'dark\\n' > dark.txt && git add dark.txt && git commit -qm 'Dark mode'"
+// Without Moly's git hooks: nothing here checks them, and they slow the commit badly under load.
+const GOAL =
+  "SH printf 'dark\\n' > dark.txt && git add dark.txt && git -c core.hooksPath=/dev/null commit -qm 'Dark mode'"
 
 async function seedProject(dir: string): Promise<void> {
   const state = defaultState()
@@ -59,10 +61,10 @@ test('a goal in words shows in the conversation and the work beside it, and its 
     await composer.fill(`MOLY_TOOL add_goal ${JSON.stringify({ goal: GOAL })}`)
     await composer.press('Enter')
     const planned = transcript.getByText(t('orchestrator.line.planned', { title: GOAL }))
-    await expect(planned).toBeVisible()
+    await expect(planned).toBeVisible(TURN)
     const row = panel.getByRole('listitem', { name: GOAL })
     await expect(row).toBeVisible()
-    await expect(summary).toContainText(t('orchestrator.summary.readyForYou', { count: 1 }))
+    await expect(summary).toContainText(t('orchestrator.summary.readyForYou', { count: 1 }), TURN)
     await expect(composer).toHaveAttribute('placeholder', t('orchestrator.placeholder'))
     await expect(transcript.getByText(t('orchestrator.line.ready', { title: GOAL }))).toBeVisible()
 
