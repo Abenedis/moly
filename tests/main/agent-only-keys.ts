@@ -172,6 +172,7 @@ export const AGENT_ONLY_KEYS: readonly StringKey[] = [
   'mergeGuards.pr-auto',
   'mergeGuards.prMerge',
   'mergeGuards.push',
+  'mergeGuards.unseenQuery',
   'mergeGuards.update',
   'mergeGuards.worktree',
   'orchestrator.agent.acceptWaits',

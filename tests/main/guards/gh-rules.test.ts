@@ -10,6 +10,7 @@ function verdict(args: string[], env: GuardEnv = session): string | null {
 
 const PR_MERGE = "gh pr merge is blocked by this project's merge policy"
 const API_MERGE = "merging through gh api is blocked by this project's merge policy"
+const UNSEEN_QUERY = "Pass the query inline: gh api graphql -f query='...'"
 const REFUSED = 'This command is not available in this session.'
 
 it.each([
@@ -29,7 +30,236 @@ it.each([
   [['api', 'repos/o/r/pulls/x/merge'], 'pr', null],
   [['api', 'merges'], 'pr', null],
   [['api', 'repos/o/r/merges'], 'xyz', API_MERGE],
-  [['api', 'repos/o/r/merges'], 'direct', null]
+  [['api', 'repos/o/r/merges'], 'direct', null],
+  [['api', '-X', 'PUT', 'repos/o/r/pulls/1/merge//'], 'pr', API_MERGE],
+  [['api', '-X', 'POST', 'repos/o/r/merges//'], 'pr', API_MERGE],
+  [['api', '-X', 'PUT', 'repos/o/r/pulls/1/MERGE'], 'pr', API_MERGE],
+  [['api', '-X', 'PUT', 'repos/o/r/pulls/1/%6derge'], 'pr', API_MERGE],
+  [['api', '-X', 'PUT', 'repos/o/r/pulls/1/%256derge'], 'pr', API_MERGE],
+  [['api', '-X', 'PUT', 'repos/o/r//pulls//12//merge///?a=1#b'], 'pr', API_MERGE],
+  [['api', '-X', 'POST', 'repos/o/r/MERGES///'], 'manual', API_MERGE],
+  [['api', '-X', 'PUT', 'repos/o/r/pulls/1/merge%2f'], 'pr', API_MERGE],
+  [['api', '-X', 'PUT', 'repos/o/r/pulls/1/MERGE'], 'pr-auto', null],
+  [['api', 'repos/o/r/pulls/1/merge%ZZ'], 'pr', null],
+  [['api', '-X', 'PUT', 'repos/o/r/pulls/1%3F/merge'], 'pr', API_MERGE],
+  [['api', '-X', 'PUT', 'repos/o/r/pulls/1%23x/merge'], 'pr', API_MERGE],
+  [
+    [
+      'api',
+      'graphql',
+      '-f',
+      'query=mutation { mergePullRequest(input: { pullRequestId: "PR_id" }) { pullRequest { merged } } }'
+    ],
+    'pr',
+    API_MERGE
+  ],
+  [
+    [
+      'api',
+      '-f',
+      'query=mutation { m: mergePullRequest(input: { pullRequestId: "PR_id" }) { clientMutationId } }',
+      'graphql'
+    ],
+    'manual',
+    API_MERGE
+  ],
+  [
+    [
+      'api',
+      'graphql',
+      '-fquery=mutation { mergePullRequest(input: { pullRequestId: "PR_id" }) { clientMutationId } }'
+    ],
+    'pr',
+    API_MERGE
+  ],
+  [
+    [
+      'api',
+      '/api/graphql/',
+      '--raw-field=query=mutation { mergePullRequest(input: { pullRequestId: "PR_id" }) { clientMutationId } }'
+    ],
+    'pr',
+    API_MERGE
+  ],
+  [
+    [
+      'api',
+      'https://api.github.com/graphql',
+      '-F',
+      'query=mutation { mergePullRequest(input: { pullRequestId: "PR_id" }) { clientMutationId } }'
+    ],
+    'pr',
+    API_MERGE
+  ],
+  [
+    [
+      'api',
+      'graphql',
+      '-f',
+      'query=mutation { mergePullRequest(input: { pullRequestId: "PR_id" }) { pullRequest { merged } } }'
+    ],
+    'pr-auto',
+    null
+  ],
+  [
+    [
+      'api',
+      'graphql',
+      '-f',
+      'query=mutation { mergePullRequest(input: { pullRequestId: "PR_id" }) { pullRequest { merged } } }'
+    ],
+    'direct',
+    null
+  ],
+  [['api', 'graphql', '-f', 'query=query { viewer { login } }'], 'pr', null],
+  [['api', 'graphql', '-f', 'query=@literal-not-a-file'], 'pr', null],
+  [['api', 'graphql', '-F', 'query=@merge.graphql'], 'pr', UNSEEN_QUERY],
+  [['api', 'graphql', '-Fquery=@merge.graphql'], 'manual', UNSEEN_QUERY],
+  [['api', 'graphql', '--input', 'payload.json'], 'pr', UNSEEN_QUERY],
+  [['api', 'graphql', '--input=payload.json'], 'pr', UNSEEN_QUERY],
+  [['api', 'graphql', '--input', '-'], 'pr', UNSEEN_QUERY],
+  [['api', 'graphql', '--input', 'payload.json'], 'pr-auto', null],
+  [['api', 'graphql', '--input', 'payload.json'], 'direct', null],
+  [
+    [
+      'api',
+      'graphql',
+      '-f=query=mutation { mergePullRequest(input: { pullRequestId: "PR_id" }) { clientMutationId } }'
+    ],
+    'pr',
+    API_MERGE
+  ],
+  [['api', 'graphql', '-F=query=@merge.graphql'], 'pr', UNSEEN_QUERY],
+  [
+    [
+      'api',
+      'graphql',
+      '-if',
+      'query=mutation { mergePullRequest(input: { pullRequestId: "PR_id" }) { clientMutationId } }'
+    ],
+    'pr',
+    API_MERGE
+  ],
+  [
+    [
+      'api',
+      'graphql',
+      '-ifquery=mutation { mergePullRequest(input: { pullRequestId: "PR_id" }) { clientMutationId } }'
+    ],
+    'pr',
+    API_MERGE
+  ],
+  [
+    [
+      'api',
+      'graphql',
+      '-if=query=mutation { mergePullRequest(input: { pullRequestId: "PR_id" }) { clientMutationId } }'
+    ],
+    'pr',
+    API_MERGE
+  ],
+  [['api', 'graphql', '-iF', 'query=@merge.graphql'], 'pr', UNSEEN_QUERY],
+  [['api', 'graphql', '-iF=query=@merge.graphql'], 'manual', UNSEEN_QUERY],
+  [
+    [
+      'api',
+      'graphql',
+      '-f',
+      'query=mutation { enablePullRequestAutoMerge(input: { pullRequestId: "PR_id", mergeMethod: SQUASH }) { clientMutationId } }'
+    ],
+    'pr',
+    API_MERGE
+  ],
+  [
+    [
+      'api',
+      'graphql',
+      '-f',
+      'query=mutation { enablePullRequestAutoMerge(input: { pullRequestId: "PR_id", mergeMethod: SQUASH }) { clientMutationId } }'
+    ],
+    'manual',
+    API_MERGE
+  ],
+  [
+    [
+      'api',
+      'graphql',
+      '-f',
+      'query=mutation { enablePullRequestAutoMerge(input: { pullRequestId: "PR_id", mergeMethod: SQUASH }) { clientMutationId } }'
+    ],
+    'pr-auto',
+    null
+  ],
+  [
+    [
+      'api',
+      'graphql',
+      '-f',
+      'query=mutation { enqueuePullRequest(input: { pullRequestId: "PR_id" }) { clientMutationId } }'
+    ],
+    'pr',
+    API_MERGE
+  ],
+  [
+    [
+      'api',
+      'graphql',
+      '-f',
+      'query=mutation { enqueuePullRequest(input: { pullRequestId: "PR_id" }) { clientMutationId } }'
+    ],
+    'manual',
+    API_MERGE
+  ],
+  [
+    [
+      'api',
+      'graphql',
+      '-f',
+      'query=mutation { enqueuePullRequest(input: { pullRequestId: "PR_id" }) { clientMutationId } }'
+    ],
+    'pr-auto',
+    null
+  ],
+  [
+    [
+      'api',
+      'graphql',
+      '-f',
+      'query=mutation { mergeBranch(input: { repositoryId: "R_id", base: "main", head: "work" }) { clientMutationId } }'
+    ],
+    'manual',
+    API_MERGE
+  ],
+  [
+    [
+      'api',
+      'graphql',
+      '-f',
+      'query=mutation { mergeBranch(input: { repositoryId: "R_id", base: "main", head: "work" }) { clientMutationId } }'
+    ],
+    'pr',
+    API_MERGE
+  ],
+  [
+    [
+      'api',
+      'graphql',
+      '-f',
+      'query=mutation { mergeBranch(input: { repositoryId: "R_id", base: "main", head: "work" }) { clientMutationId } }'
+    ],
+    'pr-auto',
+    API_MERGE
+  ],
+  [
+    [
+      'api',
+      'graphql',
+      '-f',
+      'query=mutation { mergeBranch(input: { repositoryId: "R_id", base: "main", head: "work" }) { clientMutationId } }'
+    ],
+    'direct',
+    null
+  ]
 ])('gh %j under %s', (args, policy, message) => {
   const found = verdict(args, { ...session, MOLY_MERGE_POLICY: policy })
   if (message === null) expect(found).toBeNull()

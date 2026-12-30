@@ -1281,6 +1281,8 @@ export const en = {
       "Moly: gh pr merge is blocked by this project's merge policy ({policy}). A human merges.",
     apiMerge:
       "Moly: merging through gh api is blocked by this project's merge policy ({policy}). A human merges.",
+    unseenQuery:
+      "Moly: this project's merge policy ({policy}) does not allow a GraphQL query it cannot read, from a file or standard input. Pass the query inline: gh api graphql -f query='...'",
     noRemote:
       'Commit on your branch and stop once the work is done and verified. Do not push, open a pull request or merge; the human integrates.',
     localFolder:
