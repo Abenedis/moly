@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { AnyMessage } from '@agentclientprotocol/sdk'
 import { AIR_NOTIFICATION, airMessages } from '../../src/main/agents/air-stream'
 import { parseAirEnvelope } from '../../src/main/agents/air'
@@ -81,4 +81,57 @@ it('accepts shell tasks and new states but rejects missing task identities', () 
       }
     })
   ).toThrow('Malformed AIR update: async_task_spawned')
+})
+
+const CASES: [string, string, Record<string, string>][] = [
+  [
+    'async_task_spawned',
+    'asyncTaskId',
+    { asyncTaskId: 'task-1', name: 'Build', taskType: 'shell' }
+  ],
+  ['async_task_progress', 'asyncTaskId', { asyncTaskId: 'task-1' }],
+  ['async_task_state_update', 'asyncTaskId', { asyncTaskId: 'task-1', state: 'completed' }],
+  [
+    'subagent_spawned',
+    'subagentSessionId',
+    { subagentSessionId: 'sub-1', name: 'Helper', task: 'Review' }
+  ],
+  ['subagent_state_update', 'subagentSessionId', { subagentSessionId: 'sub-1', state: 'completed' }]
+]
+
+const testEmptyIDsMessage = (
+  kind: string,
+  fields: Record<string, string>,
+  sessionId = 'session-1'
+): { sessionId: string; update: Record<string, string> } => ({
+  sessionId,
+  update: { sessionUpdate: kind, ...fields }
+})
+
+describe.each(CASES)('parseAirEnvelope: %s', (kind, idField, fields) => {
+  it('accepts non-empty IDs', () => {
+    const valid = testEmptyIDsMessage(kind, fields)
+    expect(parseAirEnvelope(valid)).toBe(valid)
+  })
+
+  it.each(['', '   '])('rejects sessionId %j', (id) => {
+    expect(() => parseAirEnvelope(testEmptyIDsMessage(kind, fields, id))).toThrow(
+      'Malformed AIR update'
+    )
+  })
+
+  it.each(['', '   '])('rejects an empty required ID %j', (id) => {
+    const invalid = testEmptyIDsMessage(kind, { ...fields, [idField]: id })
+    expect(() => parseAirEnvelope(invalid)).toThrow('Malformed AIR update')
+  })
+})
+
+describe('parseAirEnvelope: future state values', () => {
+  it('accepts an unknown state', () => {
+    const valid = testEmptyIDsMessage('async_task_state_update', {
+      asyncTaskId: 'task-1',
+      state: 'some_future_state'
+    })
+    expect(parseAirEnvelope(valid)).toBe(valid)
+  })
 })

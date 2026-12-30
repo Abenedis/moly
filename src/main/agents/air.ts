@@ -80,14 +80,18 @@ export function isContextCompaction(meta: unknown): boolean {
   return isRecord(airMeta(meta)?.contextCompaction)
 }
 
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
 export function parseAirEnvelope(value: unknown): AirEnvelope {
   const envelope = asRecord(value)
   const update = asRecord(envelope?.update)
   const kind = update?.sessionUpdate
   if (
-    typeof envelope?.sessionId !== 'string' ||
+    !isNonEmptyString(envelope?.sessionId) ||
     !isAirKind(kind) ||
-    !AIR_KINDS[kind].every((field) => typeof update?.[field] === 'string')
+    !AIR_KINDS[kind].every((field) => isNonEmptyString(update?.[field]))
   ) {
     // The SDK logs parser failures and drops the notification, as for invalid standard updates.
     throw new Error(`Malformed AIR update: ${String(kind)}`)
