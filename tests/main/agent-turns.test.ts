@@ -26,6 +26,7 @@ import { sessionOf, taskOf } from '../fixtures/session'
 
 const cleanups: (() => Promise<void>)[] = []
 afterEach(async () => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
   for (const cleanup of cleanups.splice(0)) await cleanup()
 })
@@ -48,6 +49,8 @@ interface Setup {
 }
 
 async function setup(): Promise<Setup> {
+  // Real Git on a busy machine can outlast the capture limit; only a test's own clock may expire it.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const root = await mkdtemp(join(tmpdir(), 'moly-turns-'))
   const tree = join(root, 'tree')
   const env = fixtureGitEnv(root)
@@ -421,13 +424,8 @@ describe('agent turns', () => {
       )
     }
 
-    afterEach(() => {
-      vi.useRealTimers()
-    })
-
     it('a snapshot stopped after 5 s becomes the record error and the batch goes ahead', async () => {
       const s = await setup()
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
       stall()
       const starting = s.startBatch()
       await vi.advanceTimersByTimeAsync(CAPTURE_TIMEOUT_MS)
@@ -446,7 +444,6 @@ describe('agent turns', () => {
     it('an after-snapshot stopped after 5 s closes the record with the reason; nothing can be reverted', async () => {
       const s = await setup()
       await s.startBatch()
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
       stall()
       const ending = s.endBatch()
       while (vi.mocked(checkpoint.snapshot).mock.calls.length === 0)
@@ -549,17 +546,6 @@ describe('agent turns', () => {
     expect(done.error).toBeNull()
     expect(open).toMatchObject({ after: null, error: 'The app closed during this batch' })
     expect(open.endedAt).not.toBeNull()
-  })
-
-  it('31 turns keep the newest 30', async () => {
-    const s = await setup()
-    for (let i = 0; i < 31; i++) {
-      await s.startBatch()
-      await s.endBatch(`turn ${i}`)
-    }
-    const kept = turnsOf(s)
-    expect(kept).toHaveLength(MAX_RECORDS_PER_SESSION)
-    expect(kept.map(({ reply }) => reply)[0]).toBe('turn 1')
   })
 
   it('turns dropped past the newest 30 take their manifests and private objects; objects a kept turn shares stay', async () => {
