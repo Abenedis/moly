@@ -24,8 +24,7 @@ import { LinkedText } from '../TaskLinks'
 import { ToolSteps } from './ToolSteps'
 import { ToolDetail } from './ToolDetail'
 import { MarkdownTextPart } from './markdown'
-import { CopyText } from './CopyText'
-import { copyRevealClasses } from './copy-reveal'
+import { CopyPiece } from './CopyPiece'
 
 export function AssistantTextPart({ text }: TextMessagePartProps): React.JSX.Element {
   const { query } = useAui().part
@@ -40,11 +39,7 @@ export function AssistantTextPart({ text }: TextMessagePartProps): React.JSX.Ele
   return (
     <div className="group/piece relative">
       <MarkdownTextPart />
-      <div
-        className={`absolute left-0 top-full -ml-1.5 pointer-events-none group-hover/piece:pointer-events-auto group-has-[:focus-visible]/piece:pointer-events-auto ${copyRevealClasses.piece}`}
-      >
-        <CopyText text={text} />
-      </div>
+      <CopyPiece text={text} />
     </div>
   )
 }

@@ -909,6 +909,27 @@ async function prompt({ sessionId, prompt: blocks }) {
         content: { type: 'text', text: args.join(' ') }
       })
       break
+    case 'PIECES': {
+      const piece = (text) =>
+        update(sessionId, {
+          sessionUpdate: 'agent_message_chunk',
+          messageId: randomUUID(),
+          content: { type: 'text', text }
+        })
+      const toolCallId = randomUUID()
+      piece(`First piece. ${'It runs on to the right edge. '.repeat(8)}`)
+      piece('Second piece.')
+      update(sessionId, {
+        sessionUpdate: 'tool_call',
+        toolCallId,
+        title: 'Read file',
+        kind: 'read',
+        status: 'pending'
+      })
+      update(sessionId, { sessionUpdate: 'tool_call_update', toolCallId, status: 'completed' })
+      piece('Last piece.')
+      break
+    }
     case 'OPERATOR_WAIT':
       for (let iteration = 1; iteration <= 4; iteration++) {
         update(sessionId, {

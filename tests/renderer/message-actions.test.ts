@@ -18,6 +18,12 @@ function stubClipboard(): Mock<(text: string) => Promise<void>> {
   return writeText
 }
 
+// A piece's Copy is an icon, named by its label; the footer's is named by its text.
+const copyButtons = (container: ParentNode): HTMLButtonElement[] =>
+  [...container.querySelectorAll('button')].filter(
+    (node) => (node.getAttribute('aria-label') ?? node.textContent) === 'Copy'
+  )
+
 function Chat({
   items,
   streaming = false,
@@ -87,6 +93,7 @@ it('copies only the middle piece with its own hover and keyboard focus action', 
   expect(actions.className).toContain('group-hover/piece:opacity-100')
   expect(actions.className).toContain('group-has-[:focus-visible]/piece:opacity-100')
   const copy = button(actions, 'Copy')
+  expect(copy.title).toBe('Copy')
   await click(copy)
   expect(writeText).toHaveBeenCalledExactlyOnceWith('**Interim** report')
   expect(button(piece, 'Copied')).toBeDefined()
@@ -95,9 +102,7 @@ it('copies only the middle piece with its own hover and keyboard focus action', 
 it('offers exactly one Copy per text piece and no whole-turn copy', async () => {
   const writeText = stubClipboard()
   const { container } = render(createElement(Chat, { items: longTurn }))
-  const copies = [...container.querySelectorAll('button')].filter(
-    (node) => node.textContent === 'Copy'
-  )
+  const copies = copyButtons(container)
   expect(copies).toHaveLength(3)
   for (const copy of copies) await click(copy)
   expect(writeText.mock.calls).toEqual([
@@ -272,10 +277,7 @@ it('keeps the footer Copy on the last non-empty text piece', async () => {
     })
   )
   expect(container.querySelectorAll('[class~="group/piece"]')).toHaveLength(2)
-  const copies = [...container.querySelectorAll('button')].filter(
-    (node) => node.textContent === 'Copy'
-  )
-  expect(copies).toHaveLength(3)
+  expect(copyButtons(container)).toHaveLength(3)
   await click(button(get(container, 'div[class*="message-actions"]'), 'Copy'))
   expect(writeText).toHaveBeenCalledExactlyOnceWith('**Reply** with `code`')
 })
@@ -285,11 +287,22 @@ it('shows a clear piece clipboard failure and allows retry', async () => {
   const { container } = render(createElement(Chat, { items: longTurn }))
   const piece = get(container, 'div[class~="group/piece"]')
   await click(button(piece, 'Copy'))
-  expect(get(piece, 'span[role="alert"]').textContent).toBe('Could not copy. Try again.')
+  expect(get(piece, 'p[role="alert"]').textContent).toBe('Could not copy. Try again.')
   await click(button(piece, 'Copy'))
   expect(button(piece, 'Copied')).toBeDefined()
   expect(piece.querySelector('[role="alert"]')).toBeNull()
   expect(writeText.mock.calls).toEqual([['Starting work'], ['Starting work']])
+})
+
+it('turns a piece Copy into a tick for a moment', async () => {
+  vi.useFakeTimers()
+  stubClipboard()
+  const { container } = render(createElement(Chat, { items: longTurn }))
+  const piece = get(container, 'div[class~="group/piece"]')
+  await click(button(piece, 'Copy'))
+  expect(button(piece, 'Copied').querySelector('.lucide-check')).not.toBeNull()
+  act(() => vi.advanceTimersByTime(1500))
+  expect(button(piece, 'Copy').querySelector('.lucide-copy')).not.toBeNull()
 })
 
 it('gives the whole reply to the orchestrator once, however fast the clicks', async () => {
