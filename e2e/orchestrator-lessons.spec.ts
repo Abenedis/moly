@@ -22,8 +22,11 @@ import {
 
 // The fake planner makes one task titled by the goal; the fake builder runs what follows SH in its
 // worktree, here committing one file. The fake agent rewrites its replies file, so the fix commits
-// it too.
-const GOAL = "SH printf 'hello\\n' > hello.txt && git add hello.txt && git commit -qm 'Add hello'"
+// it too. Moly's git hooks are off in GOAL: they start so many processes that on a busy machine
+// its commit takes several times longer. Keep GOAL within 120 characters: the fake planner cuts
+// the title there.
+const GOAL =
+  "SH g='git -c core.hooksPath=/dev/null';echo hello>hello.txt;$g add hello.txt&&$g commit -qm 'Add hello'"
 const LESSON = t('orchestrator.lesson.tests.text')
 const LONG_GOAL = 'Teach the notes app to sync every note across devices '.repeat(6).trim()
 const LONG_LESSON = `Run ${'node_modules/.bin/'.repeat(12)}vitest before every commit`
@@ -66,13 +69,14 @@ function launchNotesApp(lessons: OrchestratorState['lessons']): Promise<Launched
 }
 
 test('a goal whose tests failed tells its story and proposes no tests lesson', async () => {
+  test.setTimeout(180_000)
   const launched = await launchNotesApp([])
   const { page } = launched
   const tasks = page.getByRole('region', { name: t('orchestrator.tasks'), exact: true })
   try {
     await openOrchestrator(page)
     await giveGoal(page, GOAL)
-    await tasks.getByRole('button', { name: t('orchestrator.accept') }).click({ timeout: 30_000 })
+    await tasks.getByRole('button', { name: t('orchestrator.accept') }).click(TURN)
 
     // The goal's lead without its title and time.
     const done = t('orchestrator.story.goalDone.lead', {
@@ -81,7 +85,7 @@ test('a goal whose tests failed tells its story and proposes no tests lesson', a
       where: t('orchestrator.landed.main'),
       time: ''
     })
-    await expect(page.getByText(done.slice(0, -1).trim())).toBeVisible()
+    await expect(page.getByText(done.slice(0, -1).trim())).toBeVisible(TURN)
     await expect(page.getByRole('article', { name: /^Lessons from / })).toHaveCount(0)
   } finally {
     await close(launched)
