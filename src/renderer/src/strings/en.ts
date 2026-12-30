@@ -3477,11 +3477,18 @@ export const en = {
     sent: 'Sent',
     later: 'Not now',
     close: 'Close',
-    from: 'from @{login}',
-    accounts: 'Which account gives it',
+    from: 'from {logins}',
+    accounts: 'Which accounts give it',
     unexpected: 'Could not complete the action. Try again.',
     failed:
-      'GitHub did not take the star from @{login}. Check that the account is signed in and try again.',
+      'GitHub did not take the star from {logins}. Check that the account is signed in and try again.',
+    several: {
+      give: { one: 'Give {count} star', many: 'Give {count} stars' },
+      send: 'Send {count}',
+      given: 'Stars given',
+      sent: 'Sent',
+      thanks: 'Thank you, the stars are on GitHub.'
+    },
     medal: {
       title: 'Who’s a good dog?',
       body: 'Give Moly a star on GitHub so others can find her.',

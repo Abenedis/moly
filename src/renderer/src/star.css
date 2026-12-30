@@ -120,30 +120,36 @@
   inset: 0;
   opacity: 0;
 }
-.star-accounts span {
+.star-accounts input + span {
   display: flex;
   align-items: center;
-  gap: 5px;
-  min-height: 24px;
-  padding: 2px 9px;
-  border-radius: 8px;
+  gap: 6px;
+  min-height: 26px;
+  padding: 2px 9px 2px 7px;
+  border-radius: 6px;
   color: var(--muted);
   font-size: 12px;
 }
-.star-accounts span::before {
-  content: '';
-  flex: none;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px var(--faint);
+.star-accounts input:enabled:hover + span {
+  background: var(--fill);
 }
 .star-accounts input:checked + span {
-  background: var(--fill-2);
   color: var(--fg);
 }
-.star-accounts input:checked + span::before {
-  box-shadow: inset 0 0 0 3px var(--fg);
+.star-accounts .is-given span {
+  background: var(--fill-2);
+}
+.star-account-star {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  overflow: visible;
+}
+.star-account-star path {
+  fill: var(--star-gold);
+  stroke: var(--star-gold);
+  stroke-width: 0.12;
+  stroke-linejoin: round;
 }
 .star-accounts input:focus-visible + span {
   outline: 2px solid var(--focus);

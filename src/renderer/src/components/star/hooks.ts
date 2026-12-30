@@ -3,36 +3,75 @@ import type { GithubAccount } from '../../../../shared/types'
 import { reducedMotion } from '../../dom'
 import { failure } from '../../format'
 import { useMoly, type StarAnswer } from '../../store'
-import { t } from '../../strings/t'
+import { listNames, t } from '../../strings/t'
 import { burst, fly } from './effects'
 
 export interface StarGift {
-  account: GithubAccount
-  choose: (accountId: string) => void
+  // The accounts a click on the button gives the star from.
+  ticked: GithubAccount[]
+  givers: GithubAccount[]
+  // Some account gave its star, even one since removed from Moly.
+  starred: boolean
+  toggle: (accountId: string) => void
   busy: boolean
   error: string | null
+  // Every ticked account gave its star: the scene ends.
   given: boolean
   give: () => Promise<void>
 }
+
+export const handle = ({ login }: GithubAccount): string => `@${login}`
+
+export const listHandles = (accounts: GithubAccount[]): string => listNames(accounts.map(handle))
 
 const answer = (change: Partial<StarAnswer>): void =>
   useMoly.setState(({ starAnswer }) => ({ starAnswer: { ...starAnswer, ...change } }))
 
 // Kept in the store: a card stays open while a language switch draws the window anew.
 export function useStarGift(accounts: GithubAccount[]): StarGift {
-  const { accountId, busy, error, given } = useMoly((store) => store.starAnswer)
-  // The chosen account can be removed from Moly while the question is up.
-  const account = accounts.find(({ id }) => id === accountId) ?? accounts[0]
+  const { untickedIds, givenIds, refusedIds, busy, error } = useMoly((store) => store.starAnswer)
+  const starred = givenIds.length > 0
+  // From the accounts still in Moly: one can be removed while the question is up.
+  const givers = accounts.filter(({ id }) => givenIds.includes(id))
+  const refusing = accounts.filter(({ id }) => refusedIds.includes(id))
+  // The last account left has no checkbox to tick it again. After a star it may stay unticked.
+  const lastCounts = accounts.length === 1 && (!starred || refusing.length > 0)
+  const ticked = accounts.filter(
+    ({ id }) => !givenIds.includes(id) && (lastCounts || !untickedIds.includes(id))
+  )
+  const given = starred && !busy && refusing.length === 0 && ticked.length === 0
+
   const give = async (): Promise<void> => {
+    const asked = ticked.map(({ id }) => id)
     answer({ busy: true, error: null })
     try {
-      await window.moly.giveStar(account.id)
-      answer({ busy: false, given: true })
+      const gave = await window.moly.giveStars(asked)
+      answer({
+        busy: false,
+        givenIds: [...givenIds, ...gave],
+        refusedIds: asked.filter((id) => !gave.includes(id))
+      })
     } catch (error) {
-      answer({ busy: false, error: failure(error, t('star.unexpected')) })
+      answer({ busy: false, refusedIds: asked, error: failure(error, t('star.unexpected')) })
     }
   }
-  return { account, choose: (id) => answer({ accountId: id }), busy, error, given, give }
+  const refusal = refusing.length > 0 ? t('star.failed', { logins: listHandles(refusing) }) : null
+
+  return {
+    ticked,
+    givers,
+    starred,
+    toggle: (id) =>
+      answer({
+        untickedIds: untickedIds.includes(id)
+          ? untickedIds.filter((other) => other !== id)
+          : [...untickedIds, id]
+      }),
+    busy,
+    error: busy || given ? null : (error ?? refusal),
+    given,
+    give
+  }
 }
 
 // Plays the scene's leaving animation before onClose.

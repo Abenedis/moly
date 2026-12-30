@@ -1,13 +1,12 @@
 import type { RefObject } from 'react'
 import type { StarScene } from '../../../../shared/star-scenes'
 import type { GithubAccount } from '../../../../shared/types'
-import { t } from '../../strings/t'
-import type { StarGift } from './hooks'
+import { plural, t } from '../../strings/t'
+import { CheckMark } from '../CheckMark'
+import { handle, listHandles, type StarGift } from './hooks'
 import { StarShape } from './StarShape'
 
 export type StarButton = 'give' | 'later'
-
-const handle = (login: string): string => `@${login}`
 
 export interface StarTextProps {
   scene: StarScene
@@ -30,22 +29,20 @@ export function StarText({
   onHover,
   onClose
 }: StarTextProps): React.JSX.Element {
-  const { account, busy, error, given, give } = gift
+  const { ticked, givers, starred, busy, error, given, give } = gift
   const inRow = scene === 'fall'
-  const label = inRow
-    ? ({ ask: 'star.send', done: 'star.sent' } as const)
-    : ({ ask: 'star.give', done: 'star.given' } as const)
+  const several = givers.length > 1
   const giveButton = (
     <button
       type="button"
       className="btn btn-primary star-give"
-      disabled={busy || given}
+      disabled={busy || given || ticked.length === 0}
       onClick={() => void give()}
       onPointerEnter={() => onHover?.('give')}
       onPointerLeave={() => onHover?.(null)}
     >
       <StarShape ref={giveIconRef} />
-      {t(given ? label.done : label.ask)}
+      {given ? doneLabel(inRow, several) : askLabel(inRow, ticked.length)}
     </button>
   )
   const laterButton = (
@@ -58,19 +55,25 @@ export function StarText({
       onPointerEnter={() => onHover?.('later')}
       onPointerLeave={() => onHover?.(null)}
     >
-      {t(given ? 'star.close' : 'star.later')}
+      {t(starred ? 'star.close' : 'star.later')}
     </button>
   )
   return (
     <div className="star-text">
       <div aria-live="polite">
         <h2 id={titleId}>{t(`star.${scene}.${given ? 'thanks' : 'title'}`)}</h2>
-        <p>{t(`star.${scene}.${given ? 'thanksBody' : 'body'}`)}</p>
+        <p>
+          {given && several
+            ? t('star.several.thanks')
+            : t(`star.${scene}.${given ? 'thanksBody' : 'body'}`)}
+        </p>
       </div>
       {!inRow && giveButton}
       {accounts.length > 1 &&
         (given ? (
-          <p className="star-from">{t('star.from', { login: account.login })}</p>
+          givers.length > 0 && (
+            <p className="star-from">{t('star.from', { logins: listHandles(givers) })}</p>
+          )
         ) : (
           <AccountRow accounts={accounts} gift={gift} />
         ))}
@@ -91,27 +94,44 @@ export function StarText({
   )
 }
 
+function askLabel(inRow: boolean, count: number): string {
+  if (count > 1)
+    return inRow ? t('star.several.send', { count }) : plural('star.several.give', count)
+  return t(inRow ? 'star.send' : 'star.give')
+}
+
+function doneLabel(inRow: boolean, several: boolean): string {
+  if (several) return t(inRow ? 'star.several.sent' : 'star.several.given')
+  return t(inRow ? 'star.sent' : 'star.given')
+}
+
 function AccountRow({
   accounts,
-  gift: { account, choose, busy }
+  gift: { ticked, givers, toggle, busy }
 }: {
   accounts: GithubAccount[]
   gift: StarGift
 }): React.JSX.Element {
   return (
-    <div className="star-accounts" role="radiogroup" aria-label={t('star.accounts')}>
-      {accounts.map(({ id, login }) => (
-        <label key={id}>
-          <input
-            type="radio"
-            name="star-account"
-            checked={id === account.id}
-            disabled={busy}
-            onChange={() => choose(id)}
-          />
-          <span>{handle(login)}</span>
-        </label>
-      ))}
+    <div className="star-accounts" role="group" aria-label={t('star.accounts')}>
+      {accounts.map((account) => {
+        const gave = givers.includes(account)
+        const checked = gave || ticked.includes(account)
+        return (
+          <label key={account.id} className={gave ? 'is-given' : ''}>
+            <input
+              type="checkbox"
+              checked={checked}
+              disabled={busy || gave}
+              onChange={() => toggle(account.id)}
+            />
+            <span>
+              {gave ? <StarShape className="star-account-star" /> : <CheckMark checked={checked} />}
+              {handle(account)}
+            </span>
+          </label>
+        )
+      })}
     </div>
   )
 }

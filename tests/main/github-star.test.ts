@@ -2,10 +2,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import * as cli from '../../src/main/accounts/cli'
 import { requireGh } from '../../src/main/agents/adapters'
 import { GithubStar } from '../../src/main/github-star'
 import { StateStore } from '../../src/main/store'
-import { t } from '../../src/renderer/src/strings/t'
 import { DAY_MS } from '../../src/shared/sessions'
 import { FIXTURE_BIN } from '../fixtures/fake-cli'
 import { pathOf } from '../fixtures/platform'
@@ -95,18 +95,36 @@ it('leaves out an account GitHub gives no answer for', async () => {
   expect((await star.offer())?.accountIds).toEqual(['home'])
 })
 
-it('gives the star from the chosen account and stops asking', async () => {
+it('gives the star from every asked account but the refused one, and stops asking', async () => {
+  const starOf = (ghConfigDir: string): string =>
+    readFileSync(join(ghConfigDir, '.stub-star'), 'utf8')
   const home = connect('home', '404')
   const work = connect('work', '404')
-  await star.give('work')
-  expect(readFileSync(join(work, '.stub-star'), 'utf8')).toBe('204')
-  expect(readFileSync(join(home, '.stub-star'), 'utf8')).toBe('404')
+  const unticked = connect('unticked', '404')
+  connect('refused', '403')
+  expect(await star.give(['home', 'refused', 'work', 'removed'])).toEqual(['home', 'work'])
+  expect([home, work, unticked].map(starOf)).toEqual(['204', '204', '404'])
   expect(await star.offer()).toBeNull()
+})
+
+it('counts an account whose gh fails to run as refused, and keeps the star of the other', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.spyOn(cli, 'ghStar').mockRejectedValueOnce(new Error('gh timed out'))
+  connect('stuck', '404')
+  connect('home', '404')
+  expect(await star.give(['stuck', 'home'])).toEqual(['home'])
+  expect(store.get().githubStar.starred).toBe(true)
+})
+
+it('says why gh failed when only one account was asked', async () => {
+  vi.spyOn(cli, 'ghStar').mockRejectedValueOnce(new Error('gh timed out'))
+  connect('home', '404')
+  await expect(star.give(['home'])).rejects.toThrow('gh timed out')
 })
 
 it('keeps asking when GitHub refuses the star', async () => {
   connect('home', '403')
-  await expect(star.give('home')).rejects.toThrow(t('star.failed', { login: 'home' }))
+  expect(await star.give(['home'])).toEqual([])
   expect(store.get().githubStar.starred).toBe(false)
 })
 
@@ -121,7 +139,7 @@ it('offers the scenes in turn across a restart, and keeps them once the star is 
   vi.setSystemTime(NOW + 5 * DAY_MS)
   expect((await star.offer())?.scene).toBe('peek')
   star.shown('peek')
-  await star.give('home')
+  await star.give(['home'])
   expect(store.get().githubStar).toEqual({
     starred: true,
     nextOfferAt: null,

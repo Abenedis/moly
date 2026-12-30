@@ -255,11 +255,18 @@ export const rest: Pick<Translation<'fr'>, KeysOf<'rest'>> = {
     sent: 'Envoyée',
     later: 'Pas maintenant',
     close: 'Fermer',
-    from: 'de @{login}',
-    accounts: 'Quel compte la donne',
+    from: 'de {logins}',
+    accounts: 'Quels comptes la donnent',
     unexpected: 'Impossible de terminer l’action. Réessayez.',
     failed:
-      'GitHub n’a pas accepté l’étoile de @{login}. Vérifiez que le compte est connecté et réessayez.',
+      'GitHub n’a pas accepté l’étoile de {logins}. Vérifiez que le compte est connecté et réessayez.',
+    several: {
+      give: { one: 'Donner {count} étoile', many: 'Donner {count} étoiles' },
+      send: 'Envoyer {count}',
+      given: 'Étoiles données',
+      sent: 'Envoyées',
+      thanks: 'Merci, les étoiles sont sur GitHub.'
+    },
     medal: {
       title: 'C’est qui, la bonne chienne ?',
       body: 'Donnez une étoile à Moly sur GitHub pour que d’autres la trouvent.',

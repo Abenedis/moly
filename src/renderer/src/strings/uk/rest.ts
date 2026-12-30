@@ -260,10 +260,21 @@ export const rest: Pick<Translation<'uk'>, KeysOf<'rest'>> = {
     sent: 'Надіслано',
     later: 'Не зараз',
     close: 'Закрити',
-    from: 'від @{login}',
-    accounts: 'Від якого акаунта',
+    from: 'від {logins}',
+    accounts: 'Від яких акаунтів',
     unexpected: 'Не вдалося виконати дію. Спробуйте ще раз.',
-    failed: 'GitHub не прийняв зірку від @{login}. Перевірте вхід в акаунт і спробуйте ще раз.',
+    failed: 'GitHub не прийняв зірку від {logins}. Перевірте вхід в акаунт і спробуйте ще раз.',
+    several: {
+      give: {
+        one: 'Поставити {count} зірку',
+        few: 'Поставити {count} зірки',
+        many: 'Поставити {count} зірок'
+      },
+      send: 'Надіслати {count}',
+      given: 'Зірки поставлено',
+      sent: 'Надіслано',
+      thanks: 'Дякуємо, зірки вже на GitHub.'
+    },
     medal: {
       title: 'Хто тут хороша собака?',
       body: 'Відзначте Moly зіркою на GitHub: так її знайдуть інші.',

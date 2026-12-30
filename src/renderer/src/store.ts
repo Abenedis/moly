@@ -226,19 +226,23 @@ interface PendingReveal {
   loaded: boolean
 }
 
-// How the author answers the star question on screen. accountId is null until one is chosen.
+// How the author answers the star question on screen. An id can outlive its account.
 export interface StarAnswer {
-  accountId: string | null
+  untickedIds: string[]
+  givenIds: string[]
+  // Asked last time and did not give the star.
+  refusedIds: string[]
   busy: boolean
+  // Why the last request failed as a whole.
   error: string | null
-  given: boolean
 }
 
 export const NO_STAR_ANSWER: StarAnswer = {
-  accountId: null,
+  untickedIds: [],
+  givenIds: [],
+  refusedIds: [],
   busy: false,
-  error: null,
-  given: false
+  error: null
 }
 
 interface MolyStore {

@@ -1084,7 +1084,7 @@ function molyHandlers({
     checkAccounts: () => accounts.checkHealth(),
     offerStar: () => githubStar.offer(),
     starShown: async (scene) => githubStar.shown(scene),
-    giveStar: (accountId) => githubStar.give(accountId),
+    giveStars: (accountIds) => githubStar.give(accountIds),
     getPins: (sessionId) => pins.state(sessionId),
     setFrontendOpen: (sessionId, open) => pins.setOpen(sessionId, open),
     setPickerMode: (sessionId, mode) => pins.setMode(sessionId, mode),

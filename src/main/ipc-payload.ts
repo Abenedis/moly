@@ -1733,7 +1733,7 @@ const PAYLOADS: { [M in MolyMethod]: Params<Parameters<MolyApi[M]>> } = {
   checkAccounts: [],
   offerStar: [],
   starShown: [['scene', oneOf(STAR_SCENES)]],
-  giveStar: [['accountId', id]],
+  giveStars: [['accountIds', ids]],
   getPins: [['sessionId', id]],
   setFrontendOpen: [
     ['sessionId', id],

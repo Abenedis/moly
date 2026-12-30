@@ -44,10 +44,10 @@ for (const scene of ['fall', 'corner'] as const) {
       const field = page.locator('.composer textarea')
       await field.click()
       await page.keyboard.type('one ')
-      await card.getByRole('radio', { name: '@work' }).click()
+      await card.getByRole('checkbox', { name: '@work' }).click()
       await page.keyboard.type('two')
       await expect(field).toHaveValue('one two')
-      await expect(card.getByRole('radio', { name: '@work' })).toBeChecked()
+      await expect(card.getByRole('checkbox', { name: '@work' })).not.toBeChecked()
 
       await preview.getByRole('button', { name: t('preview.full'), exact: true }).click()
       await expect(panel).toBeHidden()

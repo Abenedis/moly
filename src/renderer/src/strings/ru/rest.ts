@@ -262,10 +262,21 @@ export const rest: Pick<Translation<'ru'>, KeysOf<'rest'>> = {
     sent: 'Отправлена',
     later: 'Не сейчас',
     close: 'Закрыть',
-    from: 'от @{login}',
-    accounts: 'От какого аккаунта',
+    from: 'от {logins}',
+    accounts: 'От каких аккаунтов',
     unexpected: 'Не удалось выполнить действие. Попробуйте снова.',
-    failed: 'GitHub не принял звезду от @{login}. Проверьте вход в аккаунт и попробуйте ещё раз.',
+    failed: 'GitHub не принял звезду от {logins}. Проверьте вход в аккаунт и попробуйте ещё раз.',
+    several: {
+      give: {
+        one: 'Поставить {count} звезду',
+        few: 'Поставить {count} звезды',
+        many: 'Поставить {count} звёзд'
+      },
+      send: 'Отправить {count}',
+      given: 'Звёзды поставлены',
+      sent: 'Отправлены',
+      thanks: 'Спасибо, звёзды уже на GitHub.'
+    },
     medal: {
       title: 'Кто тут хорошая собака?',
       body: 'Отметьте Moly звездой на GitHub: так её найдут другие.',

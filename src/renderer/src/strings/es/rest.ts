@@ -256,11 +256,18 @@ export const rest: Pick<Translation<'es'>, KeysOf<'rest'>> = {
     sent: 'Enviada',
     later: 'Ahora no',
     close: 'Cerrar',
-    from: 'de @{login}',
-    accounts: 'Qué cuenta la da',
+    from: 'de {logins}',
+    accounts: 'Qué cuentas la dan',
     unexpected: 'No se pudo completar la acción. Inténtalo de nuevo.',
     failed:
-      'GitHub no aceptó la estrella de @{login}. Comprueba que la cuenta tenga la sesión iniciada e inténtalo de nuevo.',
+      'GitHub no aceptó la estrella de {logins}. Comprueba que la cuenta tenga la sesión iniciada e inténtalo de nuevo.',
+    several: {
+      give: { one: 'Dar {count} estrella', many: 'Dar {count} estrellas' },
+      send: 'Enviar {count}',
+      given: 'Estrellas dadas',
+      sent: 'Enviadas',
+      thanks: 'Gracias, las estrellas ya están en GitHub.'
+    },
     medal: {
       title: '¿Quién es una buena perrita?',
       body: 'Dale a Moly una estrella en GitHub para que otros la encuentren.',

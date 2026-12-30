@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi, type Mock } from 'vitest'
 import { StarQuestion } from '../../src/renderer/src/components/StarQuestion'
 import { dialogOpen } from '../../src/renderer/src/dom'
 import { useMoly } from '../../src/renderer/src/store'
-import { t } from '../../src/renderer/src/strings/t'
+import { plural, t } from '../../src/renderer/src/strings/t'
 import type { StarScene } from '../../src/shared/star-scenes'
 import type { GithubAccount, StarOffer } from '../../src/shared/types'
 import { button, click, flush, get, mockMoly, render, stubMatchMedia } from '../fixtures/dom'
@@ -16,6 +16,10 @@ const account = (login: string): GithubAccount => ({
   createdAt: ''
 })
 const HOME = [account('home')]
+const boxes = (): HTMLInputElement[] => [
+  ...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')
+]
+const alertText = (): string | undefined => document.querySelector('[role="alert"]')?.textContent
 const dialog = (): Element | null => document.querySelector('dialog.star-dialog')
 // The flush first, so an answer from main is in before time passes.
 const wait = async (ms = 1000): Promise<void> => {
@@ -38,12 +42,12 @@ const offerOf = (accountIds: string[], scene: StarScene = 'medal'): StarOffer =>
 function mockStar(offer: StarOffer | null = offerOf(['home'])): {
   offerStar: Mock<() => Promise<StarOffer | null>>
   starShown: Mock<(scene: StarScene) => Promise<void>>
-  giveStar: Mock<(id: string) => Promise<void>>
+  giveStars: Mock<(ids: string[]) => Promise<string[]>>
 } {
   const api = {
     offerStar: vi.fn(async (): Promise<StarOffer | null> => offer),
     starShown: vi.fn<(scene: StarScene) => Promise<void>>(async () => {}),
-    giveStar: vi.fn<(id: string) => Promise<void>>(async () => {})
+    giveStars: vi.fn<(ids: string[]) => Promise<string[]>>(async (ids) => ids)
   }
   mockMoly(api)
   return api
@@ -80,40 +84,129 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-it('opens when an account is connected and gives the star from the chosen one', async () => {
-  const api = mockStar(offerOf(['home', 'work']))
-  api.giveStar.mockRejectedValueOnce(new Error('refused'))
+it('opens when an account is connected and gives the star from every ticked one', async () => {
+  const logins = ['home', 'work', 'club', 'shop', 'lab']
+  const api = mockStar(offerOf(logins))
   const { rerender } = render(createElement(StarQuestion, { accounts: [] }))
   await flush()
   expect(api.offerStar).not.toHaveBeenCalled()
 
-  rerender(createElement(StarQuestion, { accounts: [account('home'), account('work')] }))
+  rerender(createElement(StarQuestion, { accounts: logins.map(account) }))
   await wait()
   expect(api.starShown.mock.calls).toEqual([['medal']])
   expect(document.activeElement).toBe(button(document.body, t('star.later')))
-  const [home, work] = document.querySelectorAll<HTMLInputElement>('input[type="radio"]')
-  expect(home.checked).toBe(true)
-  await click(work)
-  await click(button(document.body, t('star.give')))
-  expect(document.querySelector('[role="alert"]')?.textContent).toBe('refused')
-  expect(dialog()?.textContent).toContain(t('star.medal.title'))
+  expect(boxes().map((box) => box.checked)).toEqual([true, true, true, true, true])
+  expect(button(document.body, plural('star.several.give', 5)).disabled).toBe(false)
+  for (const box of boxes()) await click(box)
+  expect(button(document.body, t('star.give')).disabled).toBe(true)
+  await click(boxes()[0])
+  expect(button(document.body, t('star.give')).disabled).toBe(false)
+  await click(boxes()[1])
 
-  await click(button(document.body, t('star.give')))
-  expect(api.giveStar.mock.calls).toEqual([['work'], ['work']])
-  expect(document.querySelector('[role="alert"]')).toBeNull()
+  await click(button(document.body, plural('star.several.give', 2)))
+  expect(api.giveStars.mock.calls).toEqual([[['home', 'work']]])
   expect(dialog()?.textContent).toContain(t('star.medal.thanks'))
-  expect(dialog()?.textContent).toContain(t('star.from', { login: 'work' }))
+  expect(dialog()?.textContent).toContain(t('star.several.thanks'))
+  expect(button(document.body, t('star.several.given')).disabled).toBe(true)
+  expect(dialog()?.textContent).toContain(t('star.from', { logins: '@home and @work' }))
   await click(button(document.body, t('star.close')))
   expect(dialog()).toBeNull()
 })
 
+it('keeps the stars given, names every refused account and tries only the ticked ones again', async () => {
+  const api = mockStar(offerOf(['home', 'work', 'club']))
+  api.giveStars.mockResolvedValueOnce(['home'])
+  render(createElement(StarQuestion, { accounts: ['home', 'work', 'club'].map(account) }))
+  await wait()
+  await click(button(document.body, plural('star.several.give', 3)))
+  expect(alertText()).toBe(t('star.failed', { logins: '@work and @club' }))
+  expect(dialog()?.textContent).toContain(t('star.medal.title'))
+  expect(boxes().map(({ checked, disabled }) => [checked, disabled])).toEqual([
+    [true, true],
+    [true, false],
+    [true, false]
+  ])
+  expect(document.querySelectorAll('.star-account-star')).toHaveLength(1)
+  expect(button(document.body, t('star.close')).disabled).toBe(false)
+
+  await click(boxes()[1])
+  await click(boxes()[2])
+  expect(dialog()?.textContent).toContain(t('star.medal.title'))
+  expect(button(document.body, t('star.give')).disabled).toBe(true)
+  await click(boxes()[2])
+  await click(button(document.body, t('star.give')))
+  expect(api.giveStars.mock.calls).toEqual([[['home', 'work', 'club']], [['club']]])
+  expect(alertText()).toBeUndefined()
+  expect(dialog()?.textContent).toContain(t('star.from', { logins: '@home and @club' }))
+})
+
+it('leaves out an account removed while the question is up', async () => {
+  const api = mockStar(offerOf(['home', 'work', 'club']))
+  api.giveStars.mockResolvedValueOnce(['home'])
+  const { rerender } = render(
+    createElement(StarQuestion, { accounts: ['home', 'work', 'club'].map(account) })
+  )
+  await wait()
+  await click(boxes()[1])
+  await click(button(document.body, plural('star.several.give', 2)))
+  expect(alertText()).toBe(t('star.failed', { logins: '@club' }))
+
+  rerender(createElement(StarQuestion, { accounts: ['home', 'work'].map(account) }))
+  expect(dialog()?.textContent).toContain(t('star.medal.thanks'))
+  expect(dialog()?.textContent).toContain(t('star.from', { logins: '@home' }))
+})
+
+it('still asks a ticked account after the refused one is removed', async () => {
+  const api = mockStar(offerOf(['home', 'work', 'club']))
+  api.giveStars.mockResolvedValueOnce(['home'])
+  const question = (...logins: string[]): ReturnType<typeof createElement> =>
+    createElement(StarQuestion, { accounts: logins.map(account) })
+  const { rerender } = render(question('home', 'work', 'club'))
+  await wait()
+  await click(boxes()[2])
+  await click(button(document.body, plural('star.several.give', 2)))
+  await click(boxes()[2])
+  rerender(question('home', 'club'))
+  expect(dialog()?.textContent).toContain(t('star.medal.title'))
+  rerender(question('club'))
+  expect(button(document.body, t('star.close')).disabled).toBe(false)
+  await click(button(document.body, t('star.give')))
+  expect(api.giveStars).toHaveBeenLastCalledWith(['club'])
+  expect(dialog()?.textContent).toContain(t('star.medal.thanks'))
+})
+
+it('keeps the ending when only an unticked account is left', async () => {
+  mockStar(offerOf(['home', 'work']))
+  const { rerender } = render(
+    createElement(StarQuestion, { accounts: ['home', 'work'].map(account) })
+  )
+  await wait()
+  await click(boxes()[1])
+  await click(button(document.body, t('star.give')))
+  rerender(createElement(StarQuestion, { accounts: [account('work')] }))
+  expect(dialog()?.textContent).toContain(t('star.medal.thanks'))
+})
+
+it('gives the star from the last account left, even one unticked before', async () => {
+  const api = mockStar(offerOf(['home', 'work']))
+  const { rerender } = render(
+    createElement(StarQuestion, { accounts: ['home', 'work'].map(account) })
+  )
+  await wait()
+  await click(boxes()[1])
+  rerender(createElement(StarQuestion, { accounts: [account('work')] }))
+  expect(boxes()).toEqual([])
+  await click(button(document.body, t('star.give')))
+  expect(api.giveStars.mock.calls).toEqual([[['work']]])
+})
+
 it('stays open, still asking, until GitHub takes the star', async () => {
   const api = mockStar()
-  const { promise, resolve } = Promise.withResolvers<void>()
-  api.giveStar.mockReturnValueOnce(promise)
+  const { promise, resolve } = Promise.withResolvers<string[]>()
+  api.giveStars.mockReturnValueOnce(promise)
   render(createElement(StarQuestion, { accounts: HOME }))
   await wait()
-  expect(document.querySelector('[role="radiogroup"]')).toBeNull()
+  expect(boxes()).toEqual([])
 
   await click(button(document.body, t('star.give')))
   const modal = get(document.body, 'dialog')
@@ -122,7 +215,7 @@ it('stays open, still asking, until GitHub takes the star', async () => {
   expect(button(document.body, t('star.later')).disabled).toBe(true)
   expect(dialog()?.textContent).toContain(t('star.medal.title'))
 
-  await act(async () => resolve())
+  await act(async () => resolve(['home']))
   expect(dialog()?.textContent).toContain(t('star.medal.thanks'))
   expect(document.activeElement).toBe(button(document.body, t('star.close')))
 })
@@ -253,7 +346,7 @@ it.each(['fall', 'corner'] as const)(
   'opens %s as a card that leaves the focus and the shortcuts alone',
   async (scene) => {
     const api = mockStar(offerOf(['home'], scene))
-    api.giveStar.mockRejectedValueOnce(new Error('refused'))
+    api.giveStars.mockRejectedValueOnce(new Error('refused'))
     const elsewhere = mount('button')
     elsewhere.focus()
     render(createElement(StarQuestion, { accounts: HOME }))
@@ -346,32 +439,36 @@ it('stays open when the window is drawn anew, and counts as shown once', async (
 })
 
 it('keeps the answer in progress when the window is drawn anew', async () => {
-  const api = mockStar(offerOf(['home', 'work'], 'corner'))
-  api.giveStar.mockRejectedValueOnce(new Error('refused'))
-  const accounts = [account('home'), account('work')]
+  const api = mockStar(offerOf(['home', 'work', 'club'], 'corner'))
+  api.giveStars.mockRejectedValueOnce(new Error('no gh'))
+  api.giveStars.mockResolvedValueOnce(['work'])
+  const accounts = ['home', 'work', 'club'].map(account)
   let shown = render(createElement(StarQuestion, { accounts }))
   const drawAnew = (): void => {
     shown.unmount()
     shown = render(createElement(StarQuestion, { accounts }))
   }
   await wait()
-  await click(document.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1])
-  await click(button(document.body, t('star.give')))
+  await click(boxes()[0])
+  await click(button(document.body, plural('star.several.give', 2)))
   drawAnew()
-  expect(document.querySelector('[role="alert"]')?.textContent).toBe('refused')
+  expect(alertText()).toBe('no gh')
+  expect(boxes().map((box) => box.checked)).toEqual([false, true, true])
+  await click(button(document.body, plural('star.several.give', 2)))
+  drawAnew()
+  expect(alertText()).toBe(t('star.failed', { logins: '@club' }))
+  expect(boxes().map((box) => box.disabled)).toEqual([false, true, false])
 
-  const { promise, resolve } = Promise.withResolvers<void>()
-  api.giveStar.mockReturnValueOnce(promise)
+  const { promise, resolve } = Promise.withResolvers<string[]>()
+  api.giveStars.mockReturnValueOnce(promise)
   await click(button(document.body, t('star.give')))
   drawAnew()
   expect(button(document.body, t('star.give')).disabled).toBe(true)
-  await act(async () => resolve())
-  expect(api.giveStar.mock.calls).toEqual([['work'], ['work']])
+  await act(async () => resolve(['club']))
   drawAnew()
-  expect(document.querySelector('.star-card')?.textContent).toContain(t('star.corner.thanks'))
-  expect(document.querySelector('.star-card')?.textContent).toContain(
-    t('star.from', { login: 'work' })
-  )
+  const card = document.querySelector('.star-card')
+  expect(card?.textContent).toContain(t('star.corner.thanks'))
+  expect(card?.textContent).toContain(t('star.from', { logins: '@work and @club' }))
 })
 
 it('asks again on return to the window, but not while the question is up', async () => {
@@ -468,7 +565,7 @@ it('keeps a waiting offer across a remount, and drops accounts removed meanwhile
   field.blur()
   await wait()
   expect(api.offerStar).toHaveBeenCalledTimes(1)
-  expect(document.querySelector('[role="radiogroup"]')).toBeNull()
+  expect(boxes()).toEqual([])
   await click(button(document.body, t('star.give')))
-  expect(api.giveStar).toHaveBeenCalledWith('work')
+  expect(api.giveStars).toHaveBeenCalledWith(['work'])
 })

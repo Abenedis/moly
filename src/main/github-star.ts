@@ -1,6 +1,4 @@
 import type { GithubAccount, StarOffer } from '../shared/types'
-import { t } from '../renderer/src/strings/t'
-import { byId } from '../shared/by-id'
 import { DAY_MS } from '../shared/sessions'
 import { nextScene, STAR_SCENES, withShown, type StarScene } from '../shared/star-scenes'
 import { ghHasStarred, ghStar } from './accounts/cli'
@@ -55,12 +53,25 @@ export class GithubStar {
     })
   }
 
-  async give(accountId: string): Promise<void> {
-    const account = byId(this.deps.store.get().githubAccounts, accountId, 'account')
+  async give(accountIds: string[]): Promise<string[]> {
     const [gh, env] = await Promise.all([this.deps.gh(), this.deps.shellEnv()])
-    if (!(await ghStar(gh, account.ghConfigDir, MOLY_REPO, env)))
-      throw new Error(t('star.failed', { login: account.login }))
-    this.markStarred()
+    const accounts = this.deps.store
+      .get()
+      .githubAccounts.filter(({ id }) => accountIds.includes(id))
+    const given = await Promise.all(
+      accounts.map(async ({ id, ghConfigDir }) => {
+        const gave = await ghStar(gh, ghConfigDir, MOLY_REPO, env).catch((error: unknown) => {
+          // Among several, one failure must not hide the stars of the others.
+          if (accountIds.length === 1) throw error
+          console.error('Giving the GitHub star failed', error)
+          return false
+        })
+        if (!gave) return []
+        this.markStarred()
+        return [id]
+      })
+    )
+    return given.flat()
   }
 
   // Nobody asked for this check, so a failure is logged and the account is left out of the offer.

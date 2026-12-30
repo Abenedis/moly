@@ -2060,7 +2060,8 @@ export interface MolyApi {
   offerStar(): Promise<StarOffer | null>
   /** The question is on screen: its scene counts as shown, and the next one is days away. */
   starShown(scene: StarScene): Promise<void>
-  giveStar(accountId: string): Promise<void>
+  /** Returns the accounts that gave the star. */
+  giveStars(accountIds: string[]): Promise<string[]>
   getPins(sessionId: string): Promise<PinsState>
   setFrontendOpen(sessionId: string, open: boolean): Promise<PinsState>
   setPickerMode(sessionId: string, mode: PickerMode | null): Promise<PinsState>

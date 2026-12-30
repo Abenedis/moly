@@ -318,7 +318,7 @@ const api: MolyApi = {
   checkAccounts: invoke('checkAccounts'),
   offerStar: invoke('offerStar'),
   starShown: invoke('starShown'),
-  giveStar: invoke('giveStar'),
+  giveStars: invoke('giveStars'),
   getPins: invoke('getPins'),
   setFrontendOpen: invoke('setFrontendOpen'),
   setPickerMode: invoke('setPickerMode'),
