@@ -5,6 +5,18 @@ import { defaultState } from '../src/main/store'
 import { STAR_SCENES, type StarScene } from '../src/shared/star-scenes'
 import { fixtureBin, fixturePath } from './host'
 
+// The second login is as long as GitHub allows.
+export const FIVE_LOGINS = [
+  'home',
+  'margaret-hamilton-of-the-apollo-program',
+  'work',
+  'acme-release-bot',
+  'side-projects'
+]
+
+// The file in the account's gh folder that holds what the fake gh answers about its star.
+export const starStub = (dir: string, login: string): string => join(dir, 'gh', login, '.stub-star')
+
 // Every other scene of the round was shown, so this one is offered as soon as Moly starts. The fake
 // gh answers for the accounts, so no star reaches GitHub.
 export async function seedStarScene(
@@ -18,7 +30,7 @@ export async function seedStarScene(
   for (const login of logins) {
     const ghConfigDir = join(dir, 'gh', login)
     await mkdir(ghConfigDir, { recursive: true })
-    await writeFile(join(ghConfigDir, '.stub-star'), '404')
+    await writeFile(starStub(dir, login), '404')
     state.githubAccounts.push({ id: login, login, ghConfigDir, createdAt: '2026-01-01T00:00:00Z' })
   }
   await mkdir(join(dir, 'user-data'), { recursive: true })
