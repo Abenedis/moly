@@ -379,7 +379,7 @@ export class OrchestratorWork {
     })
     this.installs = new TaskInstalls({ inTurn: this.inTurn, report: d.report })
     this.runner = new TestingRunner({
-      d,
+      ...d,
       liveTests: this.liveTests,
       fullRuns: this.fullRuns,
       installs: this.installs,

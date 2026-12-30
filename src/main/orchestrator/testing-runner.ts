@@ -4,15 +4,15 @@ import { stopKindOf } from '../limits/live-event'
 import { projectPreviewAddress, showsInPreview } from '../../shared/orchestrator/try-it'
 import { parseDiff } from '../../shared/orchestrator/stop-rules'
 import { outOfRounds } from '../../shared/orchestrator/checking'
-import type { StopKind } from '../../shared/orchestrator/state'
 import type {
   OrchestratorEvent,
   OrchestratorTask,
+  StopKind,
   TaskTestsRan
 } from '../../shared/orchestrator/state'
 import { OUTPUT_TAIL, ROUND_OUTPUT_TAIL } from '../../shared/orchestrator/output-tail'
 import { fixTestsPrompt, roundFailure } from '../../shared/orchestrator/round-failure'
-import { taskStages, type LiveRunWatch } from './test-progress-board'
+import { taskStages, type LiveRunWatch, type TestProgressBoard } from './test-progress-board'
 import type { Task } from '../../shared/types'
 import { t } from '../../renderer/src/strings/t'
 import { readInWorktree } from '../worktree-fs'
@@ -28,11 +28,12 @@ import { RERUN_PASSED, type TaskTestRun, type TestRoom } from './pipeline-types'
 import { stamp } from './time'
 import type { FullRunQueue } from './full-run-queue'
 import type { TaskInstalls } from './task-installs'
-import type { TestProgressBoard } from './test-progress-board'
 import type { MachineHold } from '../../shared/core-budget'
 
-export interface TestingRunnerDeps {
-  d: WorkDeps
+export interface TestingRunnerDeps extends Pick<
+  WorkDeps,
+  'state' | 'orchestrators' | 'heavyWork' | 'gitEnv' | 'testEnv' | 'commandShell' | 'runTests'
+> {
   liveTests: TestProgressBoard
   fullRuns: FullRunQueue
   installs: Pick<TaskInstalls, 'ended'>
@@ -70,7 +71,7 @@ export class TestingRunner {
   // Tasks whose tests are running, by orchestrator task id.
   private readonly testing = new Map<string, Promise<void>>()
 
-  constructor(private readonly deps: TestingRunnerDeps) {}
+  constructor(private readonly d: TestingRunnerDeps) {}
 
   testingTaskIds(): Iterable<string> {
     return this.testing.keys()
@@ -108,16 +109,15 @@ export class TestingRunner {
     earlier: Promise<void> | undefined,
     latest: () => boolean
   ): Promise<void> {
-    const { d } = this.deps
     const current = (): OrchestratorTask | undefined =>
-      d.orchestrators.get(projectId).tasks.find(({ id }) => id === taskId)
+      this.d.orchestrators.get(projectId).tasks.find(({ id }) => id === taskId)
     const first = current()
-    const molyTask = d.state().tasks.find(({ id }) => id === first?.molyTaskId)
+    const molyTask = this.d.state().tasks.find(({ id }) => id === first?.molyTaskId)
     if (!first || !molyTask) return
     const builderId = molyTask.builderSessionId ?? ''
     const toTests = (): void => {
       if (current()?.check?.phase !== 'tests')
-        d.orchestrators.dispatch(projectId, {
+        this.d.orchestrators.dispatch(projectId, {
           type: 'task-checking',
           taskId,
           phase: 'tests',
@@ -131,7 +131,7 @@ export class TestingRunner {
     const holds = (): boolean => {
       const task = current()
       return (
-        !this.deps.isDisposed() &&
+        !this.d.isDisposed() &&
         latest() &&
         task?.status === 'running' &&
         task.step === step &&
@@ -140,15 +140,15 @@ export class TestingRunner {
     }
     const stuck = (notice: string, kind: StopKind): void => {
       if (!holds()) return
-      d.orchestrators.dispatch(projectId, { type: 'task-stuck', taskId, kind, at: stamp() })
-      this.deps.notice(builderId, notice)
-      this.deps.retryStuckSoon(projectId)
+      this.d.orchestrators.dispatch(projectId, { type: 'task-stuck', taskId, kind, at: stamp() })
+      this.d.notice(builderId, notice)
+      this.d.retryStuckSoon(projectId)
     }
     // On full autopilot a task whose changes do what the author wants to be asked about stops at ready.
     const ready = async (untested: boolean, changedFiles: string[]): Promise<void> => {
       let stop: OrchestratorEvent | null
       try {
-        stop = await this.deps.changesStop(projectId, taskId, molyTask)
+        stop = await this.d.changesStop(projectId, taskId, molyTask)
       } catch (error) {
         stuck(t('orchestrator.changesNotRead', { message: messageOf(error) }), stopKindOf(error))
         return
@@ -157,19 +157,19 @@ export class TestingRunner {
       // Fixes for an open pull request go to GitHub, once the author approved what they change.
       const pull = current()?.pull
       if (pull) {
-        if (stop) d.orchestrators.dispatch(projectId, stop)
-        else await this.deps.pushFixes(projectId, taskId, pull.number)
+        if (stop) this.d.orchestrators.dispatch(projectId, stop)
+        else await this.d.pushFixes(projectId, taskId, pull.number)
         return
       }
-      const address = projectPreviewAddress(d.state(), projectId)
-      this.deps.ready(projectId, taskId, {
+      const address = projectPreviewAddress(this.d.state(), projectId)
+      this.d.ready(projectId, taskId, {
         untested,
         tryAt: address && changedFiles.some(showsInPreview) ? address : null
       })
-      if (stop) d.orchestrators.dispatch(projectId, stop)
+      if (stop) this.d.orchestrators.dispatch(projectId, stop)
     }
     try {
-      const changedFiles = parseDiff(await this.deps.taskDiff(projectId, taskId, molyTask)).map(
+      const changedFiles = parseDiff(await this.d.taskDiff(projectId, taskId, molyTask)).map(
         ({ path }) => path
       )
       if (!holds()) return
@@ -179,7 +179,7 @@ export class TestingRunner {
         changedFiles
       )
       const rerun = testRerun(
-        byId(d.orchestrators.get(projectId).goals, first.goalId, 'goal').source,
+        byId(this.d.orchestrators.get(projectId).goals, first.goalId, 'goal').source,
         packageJson ?? ''
       )
       if (!holds()) return
@@ -193,9 +193,9 @@ export class TestingRunner {
       step = 'checking'
       // Neither may still write into the worktree.
       await earlier
-      await this.deps.installs.ended(taskId)
+      await this.d.installs.ended(taskId)
       if (!holds()) return
-      const failure = await this.deps.setUp(projectId, first, molyTask, null, room)
+      const failure = await this.d.setUp(projectId, first, molyTask, null, room)
       if (!holds()) return
       if (failure) return stuck(failure, 'check-could-not-run')
       const runRound = (): ReturnType<typeof this.runPlan> =>
@@ -206,9 +206,9 @@ export class TestingRunner {
       if (
         result &&
         isMissingCommand(result) &&
-        (await this.deps.dependencies(projectId, molyTask)).command
+        (await this.d.dependencies(projectId, molyTask)).command
       ) {
-        const again = await this.deps.setUp(projectId, first, molyTask, 'missingCommand', room)
+        const again = await this.d.setUp(projectId, first, molyTask, 'missingCommand', room)
         if (!holds()) return
         if (again) return stuck(again, 'check-could-not-run')
         result = await runRound()
@@ -219,7 +219,7 @@ export class TestingRunner {
           )
       }
       if (!result) return
-      d.orchestrators.dispatch(projectId, {
+      this.d.orchestrators.dispatch(projectId, {
         type: 'task-tests-ran',
         taskId,
         ran: result.ran,
@@ -229,7 +229,7 @@ export class TestingRunner {
       else await this.roundFailed(projectId, taskId, builderId, result)
     } catch (error) {
       // Quitting leaves the task checking: the next start runs its tests again.
-      if (!this.deps.isDisposed()) {
+      if (!this.d.isDisposed()) {
         const kind = stopKindOf(error)
         stuck(
           t('orchestrator.testsNotRun', { message: messageOf(error) }),
@@ -238,7 +238,7 @@ export class TestingRunner {
       }
     } finally {
       room.release()
-      if (!this.deps.isDisposed()) void this.deps.slotFreed(projectId)
+      if (!this.d.isDisposed()) void this.d.slotFreed(projectId)
     }
   }
 
@@ -247,7 +247,7 @@ export class TestingRunner {
   // their turn in the queue; the tests of one task's changes do not. The round keeps its room from
   // its first command through its own tests; a queued job gets none until it runs, then takes it once
   // for all its commands.
-  runPlan(
+  async runPlan(
     projectId: string,
     taskId: string,
     plan: TaskTestPlan,
@@ -256,19 +256,7 @@ export class TestingRunner {
     room: TestRoom,
     holds: () => boolean
   ): Promise<(TaskTestRun & { ran: TaskTestsRan }) | null> {
-    return this.runPlanAsync(projectId, taskId, plan, rerun, cwd, room, holds)
-  }
-
-  private async runPlanAsync(
-    projectId: string,
-    taskId: string,
-    plan: TaskTestPlan,
-    rerun: TestRerun | null,
-    cwd: string,
-    room: TestRoom,
-    holds: () => boolean
-  ): Promise<(TaskTestRun & { ran: TaskTestsRan }) | null> {
-    const live = this.deps.liveTests.task(projectId, taskId)
+    const live = this.d.liveTests.task(projectId, taskId)
     try {
       live.planned(taskStages(plan, rerun))
       const { tests } = plan
@@ -298,7 +286,7 @@ export class TestingRunner {
       ): Promise<TaskTestRun | null> => {
         let last: TaskTestRun = run
         for (const command of commands) {
-          if (!holds() || this.deps.isDisposed()) return null
+          if (!holds() || this.d.isDisposed()) return null
           const next = await this.testRun(taskId, command, cwd, room, live)
           last =
             next.passed && !passed(next)
@@ -318,7 +306,7 @@ export class TestingRunner {
         let next: TaskTestRun | null
         if (tests.kind === 'all') {
           room.release()
-          next = await this.deps.fullRuns.run(projectId, ownTests)
+          next = await this.d.fullRuns.run(projectId, ownTests)
         } else next = await ownTests()
         if (!next) return null
         run = next
@@ -327,7 +315,7 @@ export class TestingRunner {
       if (!rerun) return record(run, { tests: testsRun })
       const { build, commands, passes, kind } = rerun
       room.release()
-      const next = await this.deps.fullRuns.run(projectId, async () => {
+      const next = await this.d.fullRuns.run(projectId, async () => {
         const built = build ? await runCommands([build]) : run
         return built?.passed ? runCommands(commands, RERUN_PASSED[passes]) : built
       })
@@ -340,32 +328,23 @@ export class TestingRunner {
   }
 
   // The typecheck and tests that check changedFiles in cwd, with the project files that chose them.
-  testPlanIn(
+  async testPlanIn(
     projectId: string,
     cwd: string,
     changedFiles: string[]
   ): Promise<{ plan: TaskTestPlan; packageJson: string | null; goMod: boolean }> {
-    return this.testPlanInAsync(projectId, cwd, changedFiles)
-  }
-
-  private async testPlanInAsync(
-    projectId: string,
-    cwd: string,
-    changedFiles: string[]
-  ): Promise<{ plan: TaskTestPlan; packageJson: string | null; goMod: boolean }> {
-    const { d } = this.deps
     const [packageFile, goMod] = await Promise.all([
       readInWorktree(cwd, 'package.json'),
       readInWorktree(cwd, 'go.mod')
     ])
     const packageJson = packageFile?.toString('utf8') ?? null
-    const { testsPerTask, taskTestCommand } = d.orchestrators.get(projectId).settings
+    const { testsPerTask, taskTestCommand } = this.d.orchestrators.get(projectId).settings
     const plan = taskTestPlan({
       packageJson,
       changedFiles,
       goPackages: goMod ? await this.goPackages(projectId, cwd) : null,
       testsPerTask,
-      workers: d.heavyWork.share('testRound'),
+      workers: this.d.heavyWork.share('testRound'),
       customCommand: taskTestCommand
     })
     return { plan, packageJson, goMod: goMod !== null }
@@ -373,11 +352,7 @@ export class TestingRunner {
 
   // The folders holding the project's Go files, '' for the module root.
   private async goPackages(projectId: string, cwd: string): Promise<Set<string>> {
-    const files = await git(
-      cwd,
-      ['ls-files', '-z', '--', '*.go'],
-      await this.deps.d.gitEnv(projectId)
-    )
+    const files = await git(cwd, ['ls-files', '-z', '--', '*.go'], await this.d.gitEnv(projectId))
     return new Set(
       files
         .split('\0')
@@ -393,32 +368,31 @@ export class TestingRunner {
     builderId: string,
     { output, reading }: TaskTestRun
   ): Promise<void> {
-    const { d } = this.deps
-    const { check } = findTask(d.orchestrators.get(projectId), taskId)
+    const { check } = findTask(this.d.orchestrators.get(projectId), taskId)
     const lastRound =
       check !== undefined && outOfRounds({ ...check, failedRounds: check.failedRounds + 1 })
-    d.orchestrators.dispatch(projectId, {
+    this.d.orchestrators.dispatch(projectId, {
       type: 'task-round-failed',
       taskId,
       ...(lastRound ? { stuck: true as const } : {}),
       failure: roundFailure(reading ?? null, output),
       at: stamp()
     })
-    const task = findTask(d.orchestrators.get(projectId), taskId)
+    const task = findTask(this.d.orchestrators.get(projectId), taskId)
     if (task.status === 'stuck') {
       // Out of merge tries instead, the board says why.
       if (task.check && outOfRounds(task.check))
-        this.deps.notice(
+        this.d.notice(
           builderId,
           t('orchestrator.roundsFailed', {
             count: task.check.failedRounds,
             output: output.slice(-OUTPUT_TAIL)
           })
         )
-      this.deps.retryStuckSoon(projectId)
+      this.d.retryStuckSoon(projectId)
       return
     }
-    await this.deps.carryOn(projectId, task, fixTestsPrompt(output, reading ?? null))
+    await this.d.carryOn(projectId, task, fixTestsPrompt(output, reading ?? null))
   }
 
   // live: the round on the board the run is the next stage of; a task's dependency setup shows
@@ -451,12 +425,11 @@ export class TestingRunner {
     signal: AbortSignal,
     live?: LiveRunWatch
   ): Promise<TaskTestRun> {
-    const { d } = this.deps
     await room.take(signal)
-    const env = await d.testEnv()
-    const argv = wordsCommand(command, await d.commandShell())
+    const env = await this.d.testEnv()
+    const argv = wordsCommand(command, await this.d.commandShell())
     live?.started()
-    const result = await d.runTests(argv, {
+    const result = await this.d.runTests(argv, {
       cwd,
       env,
       signal,
@@ -489,9 +462,8 @@ export class TestingRunner {
     taskId: string,
     signal: AbortSignal
   ): Promise<() => void> {
-    const { d } = this.deps
     for (;;) {
-      const entry = await d.heavyWork.enter('testRound')
+      const entry = await this.d.heavyWork.enter('testRound')
       if (signal.aborted) {
         if (entry.admitted) entry.release()
         throw signal.reason
@@ -502,7 +474,7 @@ export class TestingRunner {
       }
       this.markRoomWait(projectId, taskId, entry.hold)
       await new Promise<void>((resolve, reject) => {
-        const drop = d.heavyWork.whenRoom(
+        const drop = this.d.heavyWork.whenRoom(
           `tests:${taskId}`,
           'testRound',
           () => {
@@ -524,10 +496,9 @@ export class TestingRunner {
   }
 
   private markRoomWait(projectId: string, taskId: string, hold: MachineHold | null): void {
-    const { d } = this.deps
-    const task = d.orchestrators.get(projectId).tasks.find(({ id }) => id === taskId)
+    const task = this.d.orchestrators.get(projectId).tasks.find(({ id }) => id === taskId)
     if (task?.step !== 'checking' || !task.check || (task.check.waitsForRoom ?? null) === hold)
       return
-    d.orchestrators.dispatch(projectId, { type: 'task-room-wait', taskId, hold, at: stamp() })
+    this.d.orchestrators.dispatch(projectId, { type: 'task-room-wait', taskId, hold, at: stamp() })
   }
 }
